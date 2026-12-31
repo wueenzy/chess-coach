@@ -6,13 +6,11 @@
 .evalbar.flip i { bottom: auto; top: 0; }
 .evalbar b { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 700 9px/1 "Segoe UI", sans-serif; color: #888; }
 .wide.app { padding-left: 40px; }
-.tools { display: flex; }
 .views { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--panel-2); border-bottom: 1px solid var(--line); }
 .views button { padding: 10px 4px; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; } .views button:hover { color: var(--ink); } .views .on { color: var(--ink); border-color: var(--green); }
 .body { gap: 13px; scrollbar-color: #55524e transparent; }
 .body > * { flex: none; }
 .actions.one { grid-template-columns: 1fr; }
-.mini { padding: 4px 10px; border-radius: 5px; background: var(--raise); color: var(--soft); font-size: .88em; font-weight: 600; } .mini:hover:not(:disabled) { background: #4a4743; color: var(--ink); } .mini:disabled { opacity: .4; cursor: default; }
 
 /* engine */
 .engine { background: var(--panel-2); border-radius: 6px; padding: 8px 10px; }

@@ -67,3 +67,53 @@ export function playerStrip(chess, color, name, rating) {
   const taken = Object.keys(START).map((t) => `<i class="${foe}${t.toUpperCase()}"></i>`.repeat(Math.max(0, START[t] - (left[foe][t] ?? 0))).replace("<i class=\"", "<i class=\"gap ")).join("");
   return `<div class="avatar ${color}K"></div><div><div><span class="name">${esc(name)}</span> <span class="rating">${rating ? `(${rating})` : ""}</span></div><div class="taken">${taken}${lead > 0 ? `<b>+${lead}</b>` : ""}</div></div>`;
 }
+
+// A coach sentence from explain.js: plain text, or text around a move.
+export const phrase = (p) => (typeof p === "string" ? esc(p) : `${p.before} ${san(p.san, p.color)}${esc(p.after)}`);
+
+// Engine score in pawns, White's point of view.
+export const score = (l) => (l.mate != null ? `M${Math.abs(l.mate)}` : `${l.cp > 0 ? "+" : ""}${(l.cp / 100).toFixed(1)}`);
+
+// ---- saved accounts: switch, add, delete
+export const accountName = (a) => [a.chesscom, a.lichess && (a.chesscom?.toLowerCase() === a.lichess.toLowerCase() ? null : a.lichess)].filter(Boolean).join(" + ");
+// What the browser remembers belongs to the account it was saved under.
+export function forgetPageState() { sessionStorage.removeItem("session"); localStorage.removeItem("tempo"); }
+export async function accountMenu(el) {
+  const { active, accounts } = await api("accounts");
+  if (active == null) { el.hidden = true; return null; }
+  const now = accounts.find((a) => a.folder === active);
+  let asking = null, error = "";
+  const sites = (a) => [a.chesscom && "chess.com", a.lichess && "Lichess"].filter(Boolean).join(" + ");
+  el.hidden = false;
+  el.className = "acct";
+  el.innerHTML = `<button class="acct-open" aria-expanded="false" title="Hesaplar"><span>${esc(accountName(now))}</span> ▾</button><div class="acct-menu" hidden></div>`;
+  const [button, menu] = el.children;
+  const draw = () => {
+    menu.innerHTML = `<b>Kayıtlı hesaplar</b>${accounts.map((a, i) => asking === i
+      ? `<div class="acct-ask"><p><b>${esc(accountName(a))}</b> silinsin mi? İndirilen oyunları, incelemeleri ve antrenman geçmişi bu bilgisayardan kalıcı olarak silinir.</p><button class="mini del" data-remove="${i}">Evet, sil</button><button class="mini" data-keep>Vazgeç</button></div>`
+      : `<div class="acct-row${a === now ? " on" : ""}"><button data-switch="${i}" ${a === now ? 'aria-current="true"' : ""}>${esc(accountName(a))}<small>${sites(a)}${a === now ? " · açık" : ""}</small></button><button class="acct-del" data-ask="${i}" title="Hesabı sil" aria-label="${esc(accountName(a))} hesabını sil">✕</button></div>`).join("")}
+      ${error ? `<p class="acct-error">${esc(error)}</p>` : ""}<a href="/kurulum#ekle">+ Hesap ekle</a><a href="/kurulum">Oyun incele</a>`;
+  };
+  const open = (v) => { menu.hidden = !v; button.setAttribute("aria-expanded", v); asking = null; error = ""; if (v) draw(); };
+  button.onclick = () => open(menu.hidden);
+  menu.onclick = async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.ask) { asking = Number(b.dataset.ask); return draw(); }
+    if ("keep" in b.dataset) { asking = null; return draw(); }
+    const target = accounts[b.dataset.switch ?? b.dataset.remove];
+    if (b.dataset.switch && target === now) return open(false);
+    b.disabled = true;
+    try {
+      await api(b.dataset.switch ? "switch" : "remove", { id: target.folder });
+      if (b.dataset.remove && target !== now) { accounts.splice(accounts.indexOf(target), 1); asking = null; return draw(); }
+      forgetPageState();
+      history.replaceState(null, "", location.pathname);
+      location.reload();
+    } catch (err) { error = err.message; asking = null; draw(); }
+  };
+  document.addEventListener("click", (e) => { if (!el.contains(e.target)) open(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { open(false); button.focus(); } });
+  return active;
+}

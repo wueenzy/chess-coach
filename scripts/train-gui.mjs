@@ -9,6 +9,7 @@ import { ROOT, config } from "../src/config.mjs";
 import { engine } from "../src/engine.mjs";
 import { loadStore } from "../src/store.mjs";
 import { loadGames } from "../src/games.mjs";
+import { prepareAccount, addAccount, switchAccount, removeAccount } from "../src/accounts.mjs";
 import { trainingStats } from "../src/core/training.mjs";
 import { searchLines, uciLine } from "./train-gui/lines.mjs";
 import * as library from "./train-gui/library.mjs";
@@ -26,11 +27,11 @@ function staticFile(url) {
 }
 
 // Players, ratings and the move that led to the exercise, from the cached game.
-let games = new Map();
+let games = new Map(), gamesOf = null;
 async function gameContext(ex) {
   const { p } = await position(ex.id);
   if (ex.kind !== "mine" || !p.game?.url) return ex;
-  if (!games.has(p.game.url)) games = new Map((await loadGames({}, { autoSync: false })).map((g) => [g.url, g]));
+  if (gamesOf !== config.dataDir || !games.has(p.game.url)) [gamesOf, games] = [config.dataDir, new Map((await loadGames({}, { autoSync: false })).map((g) => [g.url, g]))];
   const g = games.get(p.game.url);
   if (!g) return ex;
   const { me, my_rating, opponent, opp_rating } = g;
@@ -53,7 +54,11 @@ const position = async (id) => {
   return { p, fen: p.current_fen ?? p.fen };
 };
 
+// These run one after the other, so an account never changes in the middle of an answer.
 const api = {
+  async switch({ id }) { switchAccount(id); return library.accounts(); },
+  async remove({ id }) { await removeAccount(id); return library.accounts(); },
+  history: library.history, remember: library.saveHistory,
   async next() {
     const r = await nextExercise();
     return r.exercise ? { exercise: await gameContext(r.exercise) } : r;
@@ -88,7 +93,12 @@ const api = {
 
 // Analysis page. These do not touch the exercise store, so they never wait for (or block) an answer.
 const study = {
-  account: library.account, connect: library.connect,
+  account: library.account, accounts: library.accounts, explore: library.explore,
+  // The download can take minutes; only saving the account waits its turn.
+  async connect(names) {
+    const account = await prepareAccount(names);
+    return inTurn(async () => { addAccount(account); return library.account(); });
+  },
   games: library.listGames, game: library.openGame, review: library.reviewGame, profile: library.profile, sync: library.sync, save: library.saveVariations,
   // One quick evaluation, White's point of view.
   async quick({ fen }) {
@@ -109,6 +119,11 @@ async function streamLines(req, res, { fen, depth }) {
 const openBrowser = () => process.argv.includes("--open") && exec(`${{ win32: 'start ""', darwin: "open" }[process.platform] ?? "xdg-open"} http://localhost:${port}`);
 
 let queue = Promise.resolve(); // one store access at a time
+function inTurn(fn) {
+  const run = queue.then(fn);
+  queue = run.catch(() => {});
+  return run;
+}
 http.createServer(async (req, res) => {
   const send = (code, body, type = "application/json", cache = "no-store") => res.writeHead(code, { "Content-Type": type, "Cache-Control": cache }).end(body);
   if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(req.headers.host)) return send(403, "{}");
@@ -126,9 +141,7 @@ http.createServer(async (req, res) => {
     const args = JSON.parse(body || "{}");
     if (name === "lines") return await streamLines(req, res, args);
     if (Object.hasOwn(study, name)) return send(200, JSON.stringify(await study[name](args)));
-    const run = queue.then(() => api[name](args));
-    queue = run.catch(() => {});
-    send(200, JSON.stringify(await run));
+    send(200, JSON.stringify(await inTurn(() => api[name](args))));
   } catch (e) {
     if (res.headersSent) return res.end();
     send(500, JSON.stringify({ error: e.message }));

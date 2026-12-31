@@ -2,11 +2,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Chess } from "chess.js";
-import { config, CONFIG_FILE } from "../../src/config.mjs";
+import { config } from "../../src/config.mjs";
+import { listAccounts } from "../../src/accounts.mjs";
 import { analyzeGame } from "../../src/analyze.mjs";
 import { cachedAnalyses } from "../../src/exercises.mjs";
 import { loadGames, filterGames, syncGames } from "../../src/games.mjs";
 import { errorKind } from "./explain.js";
+import { searchLines } from "./lines.mjs";
 
 const key = (g) => `${g.source || "chesscom"}-${g.id}`;
 const reviews = async () => new Map((await cachedAnalyses()).map(({ analysis: a }) => [key(a), a]));
@@ -25,23 +27,8 @@ export async function account() {
   return { chesscom, lichess, total: games.length, reviewed: (await reviews()).size, classes: tally(games), main: mainClass(games) };
 }
 
-// Saves the usernames once their games could be fetched.
-export async function connect({ chesscom, lichess }) {
-  if (connected()) throw new Error("Bir hesap zaten bağlı.");
-  const names = Object.fromEntries(Object.entries({ chesscom, lichess }).map(([k, v]) => [k, String(v ?? "").trim() || null]));
-  if (!names.chesscom && !names.lichess) throw new Error("En az bir kullanıcı adı yaz.");
-  for (const [platform, username] of Object.entries(names)) {
-    if (!username) continue;
-    if (!/^[\w-]{2,30}$/.test(username)) throw new Error(`"${username}" geçerli bir kullanıcı adı değil.`);
-    try { await syncGames({ platform, username }); } catch (e) {
-      throw new Error(/not found/.test(e.message) ? `${platform === "lichess" ? "Lichess" : "chess.com"} üzerinde "${username}" adlı oyuncu bulunamadı.` : `Oyunlar alınamadı: ${e.message}`);
-    }
-  }
-  const file = JSON.parse(await fs.readFile(CONFIG_FILE, "utf8").catch(() => "{}"));
-  await fs.writeFile(CONFIG_FILE, JSON.stringify({ ...file, chesscom_username: names.chesscom, lichess_username: names.lichess }, null, 2) + "\n");
-  Object.assign(config.usernames, names);
-  return account();
-}
+export const accounts = async () => ({ active: connected() ? config.accountFolder : null, accounts: listAccounts() });
+
 const pct = (gs) => Math.round((100 * gs.reduce((s, g) => s + (g.result === "win" ? 1 : g.result === "draw" ? 0.5 : 0), 0)) / gs.length);
 
 // "Queens Gambit Accepted Old Variation" -> "Queens Gambit Accepted"
@@ -120,10 +107,46 @@ const savedFile = () => path.join(config.dataDir, "gui-variations.json");
 async function loadSaved() {
   try { return JSON.parse(await fs.readFile(savedFile(), "utf8")); } catch { return {}; }
 }
-export async function saveVariations({ id, lines }) {
-  const all = await loadSaved();
-  if (lines.length) all[id] = lines; else delete all[id];
-  await fs.writeFile(savedFile() + ".tmp", JSON.stringify(all));
-  await fs.rename(savedFile() + ".tmp", savedFile());
+async function writeJson(file, data) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file + ".tmp", JSON.stringify(data));
+  await fs.rename(file + ".tmp", file);
   return { ok: true };
+}
+export async function saveVariations({ id, lines }) {
+  const file = savedFile(), all = await loadSaved();
+  if (lines.length) all[id] = lines; else delete all[id];
+  return writeJson(file, all);
+}
+
+// ---- finished exercises with the moves tried and their variations, oldest first
+const HISTORY_MAX = 300;
+const historyFile = () => path.join(config.dataDir, "gui-history.json");
+export async function history() {
+  try { return { entries: JSON.parse(await fs.readFile(historyFile(), "utf8")) }; } catch { return { entries: [] }; }
+}
+export async function saveHistory({ entry, account }) {
+  // A page still open on another account must not write into this one.
+  if (account !== config.accountFolder) throw new Error("Hesap değişti, sayfayı yenile.");
+  if (typeof entry?.t !== "string" || !Array.isArray(entry.lines)) throw new Error("geçersiz kayıt");
+  const file = historyFile(), { entries } = await history();
+  const i = entries.findIndex((x) => x.t === entry.t);
+  if (i < 0) entries.push(entry); else entries[i] = entry;
+  return writeJson(file, entries.slice(-HISTORY_MAX));
+}
+
+// The engine's best continuations after the given moves; every line starts with those moves.
+// Depth 16 can take 15 s in a sharp position, so the time is limited and the deepest result so far counts.
+const EXPLORE_DEPTH = 16, EXPLORE_MS = 1500;
+export async function explore({ fen, sans, count = 3 }) {
+  const c = new Chess(fen), played = sans.map((s) => c.move(s).san);
+  if (c.isCheckmate()) return { depth: 0, lines: [{ mate: c.turn() === "w" ? -1 : 1, san: played }] };
+  if (c.isGameOver()) return { depth: 0, lines: [{ cp: 0, san: played }] };
+  let best = null;
+  // Asked again only without any result: a slow computer, or the analysis page took over the engine.
+  for (let i = 0; i < 4 && !best; i++) {
+    await searchLines(c.fen(), { depth: EXPLORE_DEPTH, count: Math.min(5, Number(count) || 3) }, (x) => { best = x; }, AbortSignal.timeout(EXPLORE_MS * 2 ** i));
+  }
+  if (!best) throw new Error("Motor bu konumu hesaplayamadı.");
+  return { depth: best.depth, lines: best.lines.map((l) => ({ ...l, san: [...played, ...l.san] })) };
 }

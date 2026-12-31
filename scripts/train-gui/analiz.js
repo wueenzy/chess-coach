@@ -1,7 +1,7 @@
 // Analysis page: the player's games as a tree of variations, with live engine lines and a positional report.
 import { Chess } from "chess.js";
 import { Board } from "/board.js";
-import { $, sleep, esc, san, sound, soundButton, api, playerStrip, TEMPO } from "/common.js";
+import { $, sleep, esc, san, sound, soundButton, api, playerStrip, accountMenu, phrase, score, TEMPO } from "/common.js";
 import { describePosition, positionChanges, judgeMove, lineIdea, lineResult, winPct, classify, CLASS_TR } from "/explain.js";
 
 const START = new Chess().fen(), DEPTH = 20;
@@ -144,7 +144,6 @@ $("graph").onclick = (e) => {
 
 // ---- engine
 const whiteWin = (l) => (l.mate != null ? (l.mate > 0 ? 100 : 0) : winPct(l.cp));
-const score = (l) => (l.mate != null ? `M${Math.abs(l.mate)}` : `${l.cp > 0 ? "+" : ""}${(l.cp / 100).toFixed(1)}`);
 const visible = () => engineOn && !hidden;
 // Winning chances of `color` in a node, from the game's end, the live engine, or the game review.
 function chances(n, color) {
@@ -264,7 +263,6 @@ $("threat").onclick = async () => {
 function bubble(lines, buttons = []) {
   $("bubble").innerHTML = lines.filter(Boolean).map((l) => `<p>${l}</p>`).join("") + (buttons.length ? `<div class="row">${buttons.map(([k, t]) => `<button class="mini" data-do="${k}">${t}</button>`).join("")}</div>` : "");
 }
-const phrase = (p) => (typeof p === "string" ? esc(p) : `${p.before} ${san(p.san, p.color)}${esc(p.after)}`);
 
 function drawCoach() {
   if (task === node && hidden) {
@@ -496,6 +494,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 soundButton($("sound"));
+accountMenu($("acct")).catch(() => {});
 root = node = make(null); root.main = true;
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get("game")) openGame(hash.get("game"), { ply: Number(hash.get("ply") ?? 1) - 1 });

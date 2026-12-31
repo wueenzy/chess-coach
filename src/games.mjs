@@ -8,25 +8,26 @@ import { fetchLichess } from "./core/sources/lichess.mjs";
 const FETCHERS = { chesscom: fetchChesscom, lichess: fetchLichess };
 const CACHE_VERSION = 2;
 
-const cacheFile = ({ platform, username }) => path.join(config.dataDir, `games-${platform}-${username.toLowerCase()}.json`);
+const cacheFile = ({ platform, username }, dir) => path.join(dir, `games-${platform}-${username.toLowerCase()}.json`);
 
-async function loadCache(account) {
+async function loadCache(account, dir = config.dataDir) {
   try {
-    const c = JSON.parse(await fs.readFile(cacheFile(account), "utf8"));
+    const c = JSON.parse(await fs.readFile(cacheFile(account, dir), "utf8"));
     if (c.version === CACHE_VERSION) return c;
   } catch {}
   return { version: CACHE_VERSION, ...account, state: {}, games: {} };
 }
 
-async function saveCache(account, cache) {
-  await fs.mkdir(config.dataDir, { recursive: true });
-  const file = cacheFile(account);
+async function saveCache(account, cache, dir) {
+  await fs.mkdir(dir, { recursive: true });
+  const file = cacheFile(account, dir);
   await fs.writeFile(file + ".tmp", JSON.stringify(cache));
   await fs.rename(file + ".tmp", file); // atomic: never leave a half-written cache
 }
 
-export async function syncAccount(account) {
-  const cache = await loadCache(account);
+// The folder is fixed at the start: the active account may change during a long download.
+export async function syncAccount(account, dir = config.dataDir) {
+  const cache = await loadCache(account, dir);
   const { games, state, requests } = await FETCHERS[account.platform](account.username, cache.state);
   let added = 0;
   for (const g of games) {
@@ -35,13 +36,13 @@ export async function syncAccount(account) {
   }
   cache.state = state;
   cache.syncedAt = new Date().toISOString();
-  await saveCache(account, cache);
+  await saveCache(account, cache, dir);
   return { ...account, requests, new_games: added, total_games: Object.keys(cache.games).length };
 }
 
 export async function syncGames(args = {}) {
-  const out = [];
-  for (const account of resolveAccounts(args)) out.push(await syncAccount(account));
+  const out = [], dir = config.dataDir;
+  for (const account of resolveAccounts(args)) out.push(await syncAccount(account, dir));
   return out;
 }
 

@@ -19,21 +19,32 @@ function readConfigFile() {
 
 const PLACEHOLDER = /^your-/;
 const clean = (v) => (v && !PLACEHOLDER.test(v) ? v : null);
-const file = readConfigFile();
+// Folder of an added account, relative to the data folder (see accounts.mjs).
+export const ACCOUNT_FOLDER = /^accounts\/[\w+-]+$/;
 const resolveDir = (p) => (path.isAbsolute(p) ? p : path.join(ROOT, p));
 
-export const config = {
-  usernames: {
-    chesscom: clean(process.env.CHESSCOM_USER || file.chesscom_username),
-    lichess: clean(process.env.LICHESS_USER || file.lichess_username),
-  },
-  dataDir: resolveDir(process.env.CHESS_COACH_DATA || file.data_dir || "data"),
-  stockfishPath: process.env.STOCKFISH_PATH || file.stockfish_path || null,
-  depth: {
-    game: Number(file.analysis_depth?.single_game ?? 12),
-    batch: Number(file.analysis_depth?.batch ?? 11),
-  },
-};
+export const config = {};
+
+// Reads the file again, so that an account switched in the GUI also reaches a running MCP server.
+export function reloadConfig() {
+  const file = readConfigFile();
+  const baseDir = resolveDir(process.env.CHESS_COACH_DATA || file.data_dir || "data");
+  const accountFolder = ACCOUNT_FOLDER.test(file.account_folder) ? file.account_folder : "";
+  return Object.assign(config, {
+    usernames: {
+      chesscom: clean(process.env.CHESSCOM_USER || file.chesscom_username),
+      lichess: clean(process.env.LICHESS_USER || file.lichess_username),
+    },
+    baseDir, accountFolder,
+    dataDir: path.join(baseDir, accountFolder),
+    stockfishPath: process.env.STOCKFISH_PATH || file.stockfish_path || null,
+    depth: {
+      game: Number(file.analysis_depth?.single_game ?? 12),
+      batch: Number(file.analysis_depth?.batch ?? 11),
+    },
+  });
+}
+reloadConfig();
 
 // Accounts to work on: an explicit (username, platform) pair, else every configured account
 // (optionally narrowed to one platform).

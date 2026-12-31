@@ -40,6 +40,20 @@ test("gui: an empty or malformed username is refused before anything is fetched 
   assert.equal(existsSync(env.CHESS_COACH_CONFIG), false);
 });
 
+test("gui: a finished exercise is remembered with its variations and can be updated", { timeout: 60000 }, async () => {
+  await ready;
+  const fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1";
+  const r = await post("explore", { fen, sans: ["Kf1"] });
+  assert.ok(r.lines.length >= 2 && r.lines.every((l) => l.san[0] === "Kf1" && l.san.length > 1));
+  assert.deepEqual((await post("explore", { fen, sans: ["Ra8"] })).lines, [{ mate: 1, san: ["Ra8#"] }]);
+  assert.match((await post("explore", { fen, sans: ["Ra9"] })).error, /Invalid move/);
+  const entry = { t: "2026-01-01T00:00:00.000Z", ok: true, lines: [] };
+  await post("remember", { entry, account: "" });
+  await post("remember", { entry: { ...entry, ok: false }, account: "" });
+  assert.deepEqual((await post("history")).entries, [{ ...entry, ok: false }]);
+  assert.match((await post("remember", { entry, account: "accounts/other" })).error, /Hesap değişti/);
+});
+
 test("gui: requests for another host name are refused", async () => {
   await ready;
   const status = await new Promise((resolve, reject) => http.get({ port, host: "127.0.0.1", path: "/kurulum", headers: { Host: "example.com" } }, (r) => { r.resume(); resolve(r.statusCode); }).on("error", reject));

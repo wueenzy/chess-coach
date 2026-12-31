@@ -11,21 +11,23 @@
 <div class="app">
   <main class="stage">
     <div class="player" id="opp"></div>
-    <div id="board" aria-label="Satranç tahtası"></div>
+    <div class="scored"><div id="board" aria-label="Satranç tahtası"></div><div class="score" id="score" title="Motorun puanı: + beyaz, − siyah önde"><i></i><b></b></div></div>
     <div class="player" id="me"></div>
   </main>
   <aside class="panel">
     <header><nav class="pages"><a href="/" class="on">Antrenman</a><a href="/analiz">Analiz</a></nav>
-      <button class="icon" id="sound" title="Ses" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="mute" d="m17 10 4 4m0-4-4 4"/></svg></button>
+      <span class="tools"><div id="acct" hidden></div><button class="icon" id="sound" title="Ses" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="mute" d="m17 10 4 4m0-4-4 4"/></svg></button></span>
     </header>
+    <div class="puzzles"><button id="older" title="Önceki bulmaca (Page Up)">‹ Önceki</button><span id="where"></span><button id="newer" title="Sonraki bulmaca (Page Down)">Sonraki ›</button></div>
     <div class="status" id="status"></div>
     <div class="body">
       <div class="coach"><div class="face"></div><div class="bubble" id="bubble" aria-live="polite"></div></div>
       <div class="think" id="think"><span>Düşünme süresi (en az 15 sn)</span><b id="secs"></b><div class="track"><i id="track"></i></div></div>
       <div class="review" id="review" hidden>
-        <div class="tabs"><button data-tab="best">En iyi devam</button><button data-tab="played">Oyunda oynadığın</button></div>
-        <div class="moves" id="moves"></div>
+        <div class="picks" id="picks"></div>
+        <div class="lines" id="lines"></div>
         <div class="nav"><button data-nav="first" aria-label="Başa">⏮</button><button data-nav="prev" aria-label="Geri">◀</button><button data-nav="next" aria-label="İleri">▶</button><button data-nav="last" aria-label="Sona">⏭</button></div>
+        <p class="tip">Tahtada başka bir hamle de oynayabilirsin; varyasyonu burada açılır ve kaydedilir.</p>
         <div class="chance" id="chance"></div>
       </div>
       <div class="meta" id="meta"></div>

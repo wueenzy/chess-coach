@@ -12,14 +12,14 @@ import { buildExercises, nextExercise, submitAnswer, revealExercise, fetchLiches
 import { trainingStats } from "./src/core/training.mjs";
 import { loadStore } from "./src/store.mjs";
 import { DIFFICULTIES } from "./src/core/puzzles.mjs";
-import { config, PLATFORMS } from "./src/config.mjs";
+import { config, reloadConfig, PLATFORMS } from "./src/config.mjs";
 
 const VERSION = "0.9.0";
 const server = new McpServer({ name: "chess-coach", version: VERSION });
 
 // Any failure (no username, network, missing Stockfish) reaches Claude as a readable message.
 const safe = (fn) => async (args) => {
-  try { return await fn(args); }
+  try { reloadConfig(); return await fn(args); }
   catch (e) { return { isError: true, content: [{ type: "text", text: `Error: ${e.message}` }] }; }
 };
 const json = (obj) => ({ content: [{ type: "text", text: JSON.stringify(obj, null, 1) }] });

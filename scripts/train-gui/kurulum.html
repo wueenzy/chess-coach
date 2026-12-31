@@ -8,15 +8,15 @@
 </head>
 <body>
 <main class="setup">
-  <h1><i class="wN"></i> Satranç koçu</h1>
+  <h1><i class="wN"></i> Satranç koçu <div id="acct" hidden></div></h1>
 
   <form id="account" hidden>
-    <h2>Hesabını bağla</h2>
+    <h2 id="account-title">Hesabını bağla</h2>
     <p>Birini ya da ikisini yaz. Şifre gerekmez, yalnızca herkese açık oyunların okunur.</p>
     <label>chess.com kullanıcı adı <input id="chesscom" autocomplete="off" spellcheck="false" maxlength="30"></label>
     <label>Lichess kullanıcı adı <input id="lichess" autocomplete="off" spellcheck="false" maxlength="30"></label>
     <button class="btn main" id="connect">Oyunlarımı getir</button>
-    <p class="small">Kullanıcı adın ve oyunların yalnızca bu bilgisayarda saklanır.</p>
+    <p class="small">Kullanıcı adın ve oyunların yalnızca bu bilgisayarda saklanır. <a href="/kurulum" id="cancel" hidden>Vazgeç</a></p>
   </form>
 
   <form id="pick" hidden>

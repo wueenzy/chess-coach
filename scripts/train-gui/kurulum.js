@@ -1,5 +1,5 @@
 // First run: connect an account, fetch its games, review the latest ones so there is something to train on.
-import { $, api, TEMPO } from "/common.js";
+import { $, api, accountMenu, forgetPageState, TEMPO } from "/common.js";
 
 const only = (id) => { for (const s of ["account", "pick", "run"]) $(s).hidden = s !== id; };
 const fail = (e) => { $("error").textContent = e.message; };
@@ -18,7 +18,13 @@ $("account").onsubmit = async (e) => {
   $("error").textContent = "";
   $("connect").disabled = true;
   $("connect").textContent = "Oyunların geliyor, birkaç dakika sürebilir…";
-  try { pick(await api("connect", { chesscom: $("chesscom").value, lichess: $("lichess").value })); } catch (err) { fail(err); }
+  try {
+    const a = await api("connect", { chesscom: $("chesscom").value, lichess: $("lichess").value });
+    forgetPageState();
+    history.replaceState(null, "", "/kurulum");
+    await accountMenu($("acct"));
+    pick(a);
+  } catch (err) { fail(err); }
   $("connect").disabled = false;
   $("connect").textContent = "Oyunlarımı getir";
 };
@@ -51,5 +57,13 @@ $("pick").onsubmit = async (e) => {
 
 try {
   const a = await api("account");
-  if (a.chesscom || a.lichess) pick(a); else only("account");
+  const connected = Boolean(a.chesscom || a.lichess);
+  await accountMenu($("acct"));
+  if (connected && location.hash !== "#ekle") pick(a);
+  else {
+    if (connected) $("account-title").textContent = "Yeni hesap ekle";
+    $("cancel").hidden = !connected;
+    only("account");
+  }
 } catch (e) { fail(e); }
+window.addEventListener("hashchange", () => location.reload());
