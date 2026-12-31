@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satranç koçu: kurulum</title>
+<link rel="icon" href="/pieces/wN.svg">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/kurulum.css">
+</head>
+<body>
+<main class="setup">
+  <h1><i class="wN"></i> Satranç koçu</h1>
+
+  <form id="account" hidden>
+    <h2>Hesabını bağla</h2>
+    <p>Birini ya da ikisini yaz. Şifre gerekmez, yalnızca herkese açık oyunların okunur.</p>
+    <label>chess.com kullanıcı adı <input id="chesscom" autocomplete="off" spellcheck="false" maxlength="30"></label>
+    <label>Lichess kullanıcı adı <input id="lichess" autocomplete="off" spellcheck="false" maxlength="30"></label>
+    <button class="btn main" id="connect">Oyunlarımı getir</button>
+    <p class="small">Kullanıcı adın ve oyunların yalnızca bu bilgisayarda saklanır.</p>
+  </form>
+
+  <form id="pick" hidden>
+    <h2>Oyunlarını incele</h2>
+    <p id="who"></p>
+    <label>Tempo <select id="tempo"></select></label>
+    <label>Son kaç oyun? <select id="count"><option>10</option><option selected>20</option><option>50</option></select></label>
+    <button class="btn main" id="start">İncelemeye başla</button>
+    <p class="small">Stockfish her hamleyi kontrol eder, hataların egzersize dönüşür. Daha önce incelenen oyunlar atlanır. <a href="/" id="back">Antrenmana dön</a></p>
+  </form>
+
+  <section id="run" hidden>
+    <h2 id="run-title">İnceleniyor…</h2>
+    <div class="track"><i id="bar"></i></div>
+    <p id="progress"></p>
+    <div class="go"><a class="btn main" id="train" href="/" hidden>Antrenmana başla</a><a class="btn" id="look" href="/analiz" hidden>Hatalarımı gör</a></div>
+    <p class="small" id="leave">İlk oyun bitince antrenmana geçebilirsin; kalanı buradan sonra devam ettirirsin.</p>
+  </section>
+
+  <p class="error" id="error" role="alert"></p>
+</main>
+<script type="module" src="/kurulum.js"></script>
+</body>
+</html>

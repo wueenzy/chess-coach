@@ -1,0 +1,56 @@
+// The local GUI as someone who has just cloned the project meets it: no config, no Stockfish installed.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Engine } from "../src/engine.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const dir = mkdtempSync(path.join(os.tmpdir(), "chess-coach-gui-"));
+const port = 18123;
+const env = { ...process.env, PORT: String(port), CHESS_COACH_DATA: dir, CHESS_COACH_CONFIG: path.join(dir, "config.json") };
+delete env.CHESSCOM_USER;
+delete env.LICHESS_USER;
+const server = spawn(process.execPath, [path.join(ROOT, "scripts/train-gui.mjs")], { env, stdio: ["ignore", "pipe", "inherit"] });
+const ready = new Promise((resolve) => server.stdout.once("data", resolve));
+after(() => { server.kill(); rmSync(dir, { recursive: true, force: true }); });
+
+const post = async (name, body = {}) =>
+  (await fetch(`http://localhost:${port}/api/${name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+
+test("gui: without an account every page leads to the setup", async () => {
+  await ready;
+  for (const page of ["/", "/analiz"]) {
+    const r = await fetch(`http://localhost:${port}${page}`, { redirect: "manual" });
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get("location"), "/kurulum");
+  }
+  for (const f of ["/kurulum", "/kurulum.js", "/kurulum.css"]) assert.equal((await fetch(`http://localhost:${port}${f}`)).status, 200);
+  assert.deepEqual(await post("account"), { chesscom: null, lichess: null });
+});
+
+test("gui: an empty or malformed username is refused before anything is fetched or saved", async () => {
+  await ready;
+  assert.match((await post("connect", {})).error, /kullanıcı adı/);
+  assert.match((await post("connect", { chesscom: "../x" })).error, /geçerli/);
+  assert.equal(existsSync(env.CHESS_COACH_CONFIG), false);
+});
+
+test("gui: requests for another host name are refused", async () => {
+  await ready;
+  const status = await new Promise((resolve, reject) => http.get({ port, host: "127.0.0.1", path: "/kurulum", headers: { Host: "example.com" } }, (r) => { r.resume(); resolve(r.statusCode); }).on("error", reject));
+  assert.equal(status, 403);
+});
+
+test("engine: the bundled Stockfish works when none is installed", { timeout: 60000 }, async () => {
+  const e = new Engine(path.join(ROOT, "web/vendor/stockfish/stockfish-19-lite-single.js"));
+  try {
+    const r = await e.analyse("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", 8);
+    assert.equal(r.best, "a1a8");
+    assert.equal(r.mate, 1);
+  } finally { e.quit(); }
+});

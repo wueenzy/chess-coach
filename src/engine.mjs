@@ -1,15 +1,23 @@
 // Minimal UCI wrapper around a local Stockfish binary: one long-lived process, queued requests.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { config } from "./config.mjs";
+import path from "node:path";
+import { config, ROOT } from "./config.mjs";
 import { parseSearchResult, isScoreLine } from "./core/uci.mjs";
 
 const CANDIDATES = [config.stockfishPath, "/opt/homebrew/bin/stockfish", "/usr/local/bin/stockfish", "/usr/games/stockfish", "/usr/bin/stockfish"].filter(Boolean);
 
-// Path to the Stockfish binary, falling back to "stockfish" on the PATH.
+// The WebAssembly build shipped with the website also runs in Node: slower, but nothing to install.
+const BUNDLED = path.join(ROOT, "web/vendor/stockfish/stockfish-19-lite-single.js");
+
+// Path to Stockfish: configured or usual places, then the PATH, then the bundled build.
 export function stockfishBinary() {
-  return CANDIDATES.find((p) => existsSync(p)) || "stockfish";
+  const onPath = (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, process.platform === "win32" ? "stockfish.exe" : "stockfish"));
+  return [...CANDIDATES, ...onPath].find((p) => existsSync(p)) || BUNDLED;
 }
+
+export const spawnStockfish = (bin = stockfishBinary()) =>
+  spawn(...(bin.endsWith(".js") ? [process.execPath, [bin]] : [bin, []]), { stdio: ["pipe", "pipe", "ignore"] });
 
 const INSTALL_HINT = "Install it (macOS: brew install stockfish, Debian/Ubuntu: sudo apt install stockfish) or set stockfish_path in config.json.";
 
@@ -18,7 +26,7 @@ export class Engine {
     this.buf = "";
     this.listeners = [];
     this.queue = Promise.resolve();
-    this.proc = spawn(bin, [], { stdio: ["pipe", "pipe", "ignore"] });
+    this.proc = spawnStockfish(bin);
     this.proc.stdin.on("error", () => {}); // avoid an EPIPE crash when the binary is missing
     this.proc.on("error", (e) => this.fail(new Error(`cannot start Stockfish (${e.message}). ${INSTALL_HINT}`)));
     this.proc.on("exit", (code) => { if (!this.quitting) this.fail(new Error(`Stockfish exited unexpectedly (code ${code}).`)); });

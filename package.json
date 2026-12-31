@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
+    "gui": "node scripts/train-gui.mjs --open",
     "doctor": "node scripts/doctor.mjs",
     "test": "node --test test/*.test.mjs",
     "site": "node scripts/build-site.mjs",

@@ -1,0 +1,1 @@
+Piece set "cburnett" by [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett), GPLv2 or later (text of version 3: [Copying.txt](../../../web/vendor/stockfish/Copying.txt)), copied from [lichess-org/lila](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett).

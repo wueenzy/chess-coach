@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyun analizi</title>
+<link rel="icon" href="/pieces/wN.svg">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/analiz.css">
+<script type="importmap">{"imports":{"chess.js":"/chess.js"}}</script>
+</head>
+<body>
+<div class="app wide">
+  <main class="stage">
+    <div class="player" id="opp"></div>
+    <div class="with-bar"><div class="evalbar" id="evalbar" hidden><i></i><b></b></div><div id="board" aria-label="Satranç tahtası"></div></div>
+    <div class="player" id="me"></div>
+  </main>
+  <aside class="panel">
+    <header><nav class="pages"><a href="/">Antrenman</a><a href="/analiz" class="on">Analiz</a></nav>
+      <span class="tools"><button class="icon" id="flip" title="Tahtayı çevir (F)" aria-label="Tahtayı çevir"><svg viewBox="0 0 24 24"><path d="M7 4v14m0 0-3-3m3 3 3-3M17 20V6m0 0-3 3m3-3 3 3"/></svg></button>
+      <button class="icon" id="sound" title="Ses" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="mute" d="m17 10 4 4m0-4-4 4"/></svg></button></span>
+    </header>
+    <div class="views" id="views"><button data-view="board">Tahta</button><button data-view="mistakes">Hatalarım</button><button data-view="games">Oyunlarım</button><button data-view="openings">Açılışlarım</button></div>
+    <section class="body" id="v-board">
+      <div class="engine"><div class="engine-head"><label class="switch"><input type="checkbox" id="engine-on"><span></span> Motor hatları</label><small id="depth"></small><button class="mini" id="threat">Tehdidi ne?</button></div><div id="lines"></div></div>
+      <div class="coach"><div class="face"></div><div class="bubble" id="bubble" aria-live="polite"></div></div>
+      <div class="tabs" id="sub"><button data-sub="moves">Hamleler ve varyasyonlar</button><button data-sub="position">Konum açıklaması</button></div>
+      <svg id="graph" viewBox="0 0 300 52" preserveAspectRatio="none" hidden></svg>
+      <div class="tree" id="tree"></div>
+      <div class="tree-tools" id="tree-tools"></div>
+      <div id="changes"></div>
+      <div id="report"></div>
+    </section>
+    <section class="body" id="v-mistakes" hidden></section>
+    <section class="body" id="v-games" hidden></section>
+    <section class="body" id="v-openings" hidden></section>
+    <div class="actions one" id="foot"><div class="nav"><button data-nav="first" aria-label="Başa">⏮</button><button data-nav="prev" aria-label="Geri">◀</button><button data-nav="next" aria-label="İleri">▶</button><button data-nav="last" aria-label="Sona">⏭</button></div></div>
+  </aside>
+</div>
+<script type="module" src="/analiz.js"></script>
+</body>
+</html>

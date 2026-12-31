@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Checks the install: Node, Stockfish, config, and access to each configured platform.
 // Usage: npm run doctor
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { config, CONFIG_FILE } from "../src/config.mjs";
-import { stockfishBinary } from "../src/engine.mjs";
+import { stockfishBinary, spawnStockfish } from "../src/engine.mjs";
 import { USER_AGENT } from "../src/core/sources/common.mjs";
 
 let failures = 0;
@@ -19,7 +18,7 @@ else ko(`Node ${process.versions.node} (22+ required)`, "install Node 22 or newe
 
 const bin = stockfishBinary();
 const engineName = await new Promise((resolve) => {
-  const p = spawn(bin, [], { stdio: ["pipe", "pipe", "ignore"] });
+  const p = spawnStockfish(bin);
   let out = "";
   const done = (v) => { clearTimeout(timer); try { p.kill(); } catch {} resolve(v); };
   const timer = setTimeout(() => done(null), 5000);
