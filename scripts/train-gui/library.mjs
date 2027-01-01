@@ -1,5 +1,4 @@
 // The player's own material for the analysis page: games, reviews, mistake profile, saved variations.
-import fs from "node:fs/promises";
 import path from "node:path";
 import { Chess } from "chess.js";
 import { config } from "../../src/config.mjs";
@@ -7,6 +6,7 @@ import { listAccounts } from "../../src/accounts.mjs";
 import { analyzeGame } from "../../src/analyze.mjs";
 import { cachedAnalyses } from "../../src/exercises.mjs";
 import { loadGames, filterGames, syncGames } from "../../src/games.mjs";
+import { readJson, writeJson } from "../../src/store.mjs";
 import { errorKind } from "./explain.js";
 import { searchLines } from "./lines.mjs";
 
@@ -104,15 +104,7 @@ export async function sync() {
 
 // ---- variations the player tried, kept per game as lists of UCI moves from the start
 const savedFile = () => path.join(config.dataDir, "gui-variations.json");
-async function loadSaved() {
-  try { return JSON.parse(await fs.readFile(savedFile(), "utf8")); } catch { return {}; }
-}
-export async function writeJson(file, data) {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file + ".tmp", JSON.stringify(data));
-  await fs.rename(file + ".tmp", file);
-  return { ok: true };
-}
+const loadSaved = async () => (await readJson(savedFile())) ?? {};
 export async function saveVariations({ id, lines }) {
   const file = savedFile(), all = await loadSaved();
   if (lines.length) all[id] = lines; else delete all[id];
@@ -122,9 +114,7 @@ export async function saveVariations({ id, lines }) {
 // ---- finished exercises with the moves tried and their variations, oldest first
 const HISTORY_MAX = 300;
 const historyFile = () => path.join(config.dataDir, "gui-history.json");
-export async function history() {
-  try { return { entries: JSON.parse(await fs.readFile(historyFile(), "utf8")) }; } catch { return { entries: [] }; }
-}
+export const history = async () => ({ entries: (await readJson(historyFile())) ?? [] });
 export async function saveHistory({ entry, account }) {
   // A page still open on another account must not write into this one.
   if (account !== config.accountFolder) throw new Error("Hesap değişti, sayfayı yenile.");

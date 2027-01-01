@@ -86,3 +86,17 @@ test("streak survives a day not trained yet today, and is zero after a longer br
   assert.equal(t.trainingStats(store, T0).days_trained_streak, 1);
   assert.equal(t.trainingStats(store, at(3)).days_trained_streak, 0);
 });
+
+test("pickDue: a missed puzzle comes back before the backlog once its ten minutes are over", () => {
+  const store = { puzzles: {}, history: [] };
+  t.addPuzzles(store, [puzzle("missed"), puzzle("waiting")], at(-3));
+  t.recordResult(store, "missed", false, T0);
+  assert.equal(t.pickDue(store, {}, at(0, 5)).id, "waiting");
+  assert.equal(t.pickDue(store, {}, at(0, 11)).id, "missed");
+});
+
+test("streak counts days on the player's own calendar", () => {
+  const midnight = new Date(2026, 11, 2, 0, 30), evening = new Date(2026, 11, 1, 20, 0);
+  const log = (d) => ({ t: d.toISOString(), id: "a", kind: "mine", correct: true, tags: [] });
+  assert.equal(t.trainingStats({ puzzles: {}, history: [log(evening), log(midnight)] }, midnight).days_trained_streak, 2);
+});

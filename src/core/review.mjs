@@ -32,6 +32,17 @@ export function winChancesFor(ev, fen, color) {
 
 const PIECE_VALUE = { q: 9, r: 5, b: 3, n: 3 };
 
+// Does the best reply win something? Taking back in an even trade does not.
+export function replyWinsMaterial({ fen, played, opp_best_reply: reply }) {
+  if (!/x/.test(reply ?? "")) return false;
+  if (!/x/.test(played ?? "")) return true;
+  const value = (t) => PIECE_VALUE[t] ?? 1;
+  try {
+    const c = new Chess(fen), m = c.move(played), r = c.move(reply);
+    return r.to !== m.to || value(m.captured) < value(m.promotion ?? m.piece);
+  } catch { return true; }
+}
+
 // Endgame once non-pawn material (both sides) is 22 or less; opening up to move 12.
 export function phaseOf(chess, fullmove) {
   let material = 0;

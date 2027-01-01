@@ -3,11 +3,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "./config.mjs";
 import { engine } from "./engine.mjs";
-import { analyzeGame } from "./analyze.mjs";
-import { ANALYSIS_VERSION, winChancesFor } from "./core/review.mjs";
+import { analyzeGame, isOwn } from "./analyze.mjs";
+import { ANALYSIS_VERSION, replyWinsMaterial, winChancesFor } from "./core/review.mjs";
 import { aggregateMistakes } from "./core/stats.mjs";
 import { addPuzzles } from "./core/training.mjs";
-import { loadStore, saveStore } from "./store.mjs";
+import { loadStore, storeFile, updateStore } from "./store.mjs";
 import { puzzlesFromAnalysis, weaknessThemes, fetchLichessPuzzle } from "./core/puzzles.mjs";
 import { nextFor, checkAnswer, revealSolution } from "./core/session.mjs";
 
@@ -36,6 +36,13 @@ export async function cachedAnalyses() {
 export async function ingestAnalyses(store, analyses, now = new Date()) {
   store.ingested ||= {};
   let added = 0, changed = false;
+  // Exercises saved before even trades were told apart from hanging pieces.
+  if (!store.retagged) {
+    for (const p of Object.values(store.puzzles)) {
+      if (p.id.startsWith("mine-") && p.tags && !replyWinsMaterial({ fen: p.fen, played: p.played, opp_best_reply: p.punished_by })) p.tags = p.tags.filter((t) => t !== "hanging-piece");
+    }
+    store.retagged = changed = true;
+  }
   for (const { file, analysis } of analyses) {
     if (store.ingested[file]) continue;
     added += addPuzzles(store, puzzlesFromAnalysis(analysis), now);
@@ -47,46 +54,42 @@ export async function ingestAnalyses(store, analyses, now = new Date()) {
 
 // Reviews the given games with Stockfish (cached reviews are reused) and builds exercises from the mistakes.
 export async function buildExercises(games, depth) {
-  const store = await loadStore();
-  const reviewed = [];
+  if (!games.every(isOwn)) throw new Error("exercises are built from your own games only: leave out 'username'");
+  const file = storeFile(), reviewed = [];
   for (const g of games) reviewed.push(await analyzeGame(g, depth));
-  const added = addPuzzles(store, reviewed.flatMap(puzzlesFromAnalysis));
-  store.ingested ||= {};
-  for (const a of reviewed) store.ingested[`${a.source || "chesscom"}-${a.id}.json`] = true;
-  await saveStore(store);
-  return { games_reviewed: reviewed.length, new_exercises: added, total_exercises: Object.keys(store.puzzles).length };
+  return updateStore((store) => {
+    const added = addPuzzles(store, reviewed.flatMap(puzzlesFromAnalysis));
+    store.ingested ||= {};
+    for (const a of reviewed) store.ingested[`${a.source || "chesscom"}-${a.id}.json`] = true;
+    return { games_reviewed: reviewed.length, new_exercises: added, total_exercises: Object.keys(store.puzzles).length };
+  }, file);
 }
 
 export async function nextExercise(filters = {}, now = new Date()) {
-  const store = await loadStore();
-  const { changed } = await ingestAnalyses(store, await cachedAnalyses(), now);
-  const result = nextFor(store, filters, now);
-  if (changed) await saveStore(store);
-  if (!result.exercise) {
-    result.message += Object.keys(store.puzzles).length
-      ? " Add more with build_exercises / fetch_lichess_puzzles."
-      : " Run build_exercises (from your own mistakes) or fetch_lichess_puzzles.";
-  }
-  return result;
+  const file = storeFile(), analyses = await cachedAnalyses();
+  return updateStore(async (store) => {
+    await ingestAnalyses(store, analyses, now);
+    const result = nextFor(store, filters, now);
+    if (!result.exercise) {
+      result.message += Object.keys(store.puzzles).length
+        ? " Add more with build_exercises / fetch_lichess_puzzles."
+        : " Run build_exercises (from your own mistakes) or fetch_lichess_puzzles.";
+    }
+    return result;
+  }, file);
 }
 
 export async function submitAnswer(id, moveText, { evaluate = engineEvaluate, now = new Date() } = {}) {
-  const store = await loadStore();
-  const result = await checkAnswer(store, id, moveText, { evaluate, now });
-  if (!result.error) await saveStore(store);
-  return result;
+  return updateStore((store) => checkAnswer(store, id, moveText, { evaluate, now }));
 }
 
 export async function revealExercise(id, now = new Date()) {
-  const store = await loadStore();
-  const result = revealSolution(store, id, now);
-  if (!result.error) await saveStore(store);
-  return result;
+  return updateStore((store) => revealSolution(store, id, now));
 }
 
 // Fetches Lichess puzzles matching your weaknesses (or a chosen theme) into the store.
 export async function fetchLichessPuzzles({ theme, count = 5, difficulty = "easier" } = {}, { fetchOne = fetchLichessPuzzle, pause = 250 } = {}) {
-  const store = await loadStore();
+  const file = storeFile(), store = await loadStore(file);
   const themes = theme ? [theme] : weaknessThemes(await weaknessAggregate());
   const added = [];
   const seen = new Set(Object.keys(store.puzzles));
@@ -96,9 +99,10 @@ export async function fetchLichessPuzzles({ theme, count = 5, difficulty = "easi
     if (p && !seen.has(p.id)) { seen.add(p.id); added.push(p); }
     if (pause) await new Promise((r) => setTimeout(r, pause));
   }
-  addPuzzles(store, added);
-  await saveStore(store);
-  return { new_puzzles: added.length, themes, difficulty, ratings: added.map((p) => p.rating), total_exercises: Object.keys(store.puzzles).length };
+  return updateStore((latest) => {
+    const n = addPuzzles(latest, added);
+    return { new_puzzles: n, themes, difficulty, ratings: added.map((p) => p.rating), total_exercises: Object.keys(latest.puzzles).length };
+  }, file);
 }
 
 export async function weaknessAggregate() {

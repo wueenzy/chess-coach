@@ -33,6 +33,7 @@ export function publicView(p, dueLeft) {
     board: renderBoard(fen),
     ...(p.kind === "lichess" ? { rating: p.rating, move_in_puzzle: Math.floor((p.step ?? 0) / 2) + 1, solver_moves: Math.ceil(p.solution_uci.length / 2) } : {}),
     ...(p.drill ? { drill: p.drill } : {}),
+    ...(p.accept ? { accept: p.accept } : {}),
     ...(p.kind === "mine" && !p.drill ? { from_your_game: { date: p.game.date, opening: p.game.opening, move: p.move_no, phase: p.phase } } : {}),
     box: p.box,
     attempts: p.attempts,
@@ -85,10 +86,10 @@ export async function checkAnswer(store, id, moveText, { evaluate, now = new Dat
     if (!exact) {
       const after = new Chess(fen);
       after.move(move.san);
-      try { loss = p.best_win_pct - (await evaluate(after.fen(), p.turn, 12)); }
+      try { loss = p.best_win_pct - (await evaluate(after.fen(), p.turn, p.accept ? 14 : 12)); }
       catch { loss = Infinity; } // engine unavailable: only the exact move counts
     }
-    if (exact || loss < ACCEPTABLE_LOSS) {
+    if (exact || loss < (p.accept ?? ACCEPTABLE_LOSS)) {
       return finish({
         move: move.san, exact_match: exact, engine_best: p.best, best_line: p.best_line,
         in_your_game: { played: p.played, punished_by: p.punished_by, winning_chances_lost: p.loss, game: p.game.url },

@@ -13,6 +13,7 @@ import { prepareAccount, addAccount, switchAccount, removeAccount } from "../src
 import { trainingStats } from "../src/core/training.mjs";
 import { searchLines, uciLine } from "./train-gui/lines.mjs";
 import * as library from "./train-gui/library.mjs";
+import * as study from "./train-gui/study.mjs";
 import * as coach from "./train-gui/report.mjs";
 import { nextExercise, submitAnswer, revealExercise, parseMove } from "../src/exercises.mjs";
 
@@ -22,9 +23,9 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": 
 function staticFile(url) {
   if (url === "/") return `${GUI}/index.html`;
   if (url === "/kurulum") return `${GUI}/kurulum.html`;
-  if (url === "/analiz") return `${GUI}/analiz.html`;
+  if (["/analiz", "/calis", "/gelisim"].includes(url)) return `${GUI}${url}.html`;
   if (url === "/chess.js") return "node_modules/chess.js/dist/esm/chess.js";
-  return /^\/((?:style|analiz|kurulum)\.css|(?:app|analiz|kurulum|board|common|explain)\.js|pieces\/[wb][KQRBNP]\.svg)$/.test(url) ? GUI + url : null;
+  return /^\/((?:style|analiz|kurulum|sayfa)\.css|(?:app|analiz|calis|gelisim|kurulum|board|common|explain)\.js|pieces\/[wb][KQRBNP]\.svg)$/.test(url) ? GUI + url : null;
 }
 
 // Players, ratings and the move that led to the exercise, from the cached game.
@@ -62,8 +63,9 @@ const api = {
   async switch({ id }) { switchAccount(id); return library.accounts(); },
   async remove({ id }) { await removeAccount(id); return library.accounts(); },
   history: library.history, remember: library.saveHistory, report: () => coach.makeReport(),
-  async next() {
-    const r = await nextExercise();
+  // Optionally only one kind of exercise (see FOCUS in app.js).
+  async next({ kind, tag } = {}) {
+    const r = await nextExercise({ kind, tag });
     return r.exercise ? { exercise: await gameContext(r.exercise) } : r;
   },
   stats: async () => trainingStats(await loadStore()),
@@ -94,8 +96,8 @@ const api = {
   },
 };
 
-// Analysis page. These do not touch the exercise store, so they never wait for (or block) an answer.
-const study = {
+// Analysis, study and progress pages. These never wait for (or block) an answer; what they add to the store goes through its lock.
+const pages = {
   account: library.account, accounts: library.accounts, explore: library.explore, insight: coach.insight, reports: coach.reports, reportGames: coach.reportGames,
   // The download can take minutes; only saving the account waits its turn.
   async connect(names) {
@@ -103,6 +105,7 @@ const study = {
     return inTurn(async () => { addAccount(account); return library.account(); });
   },
   games: library.listGames, game: library.openGame, review: library.reviewGame, profile: library.profile, sync: library.sync, save: library.saveVariations,
+  material: study.material, progress: study.progress, lichess: study.addLichess, drills: study.addDrills, opening: study.buildOpening,
   // One quick evaluation, White's point of view.
   async quick({ fen }) {
     const c = new Chess(fen), r = await engine().analyse(c.fen(), 14);
@@ -133,17 +136,17 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x").pathname;
   try {
     // Nobody connected yet: start with the setup page.
-    if (req.method === "GET" && ["/", "/analiz"].includes(url) && !library.connected()) return res.writeHead(302, { Location: "/kurulum", "Cache-Control": "no-store" }).end();
+    if (req.method === "GET" && ["/", "/analiz", "/calis", "/gelisim"].includes(url) && !library.connected()) return res.writeHead(302, { Location: "/kurulum", "Cache-Control": "no-store" }).end();
     const file = req.method === "GET" && staticFile(url);
     if (file) return send(200, await fs.readFile(path.join(ROOT, file)), TYPES[path.extname(file)], file.endsWith(".svg") ? "max-age=86400" : undefined);
     const name = url.replace("/api/", "");
     // Requiring JSON keeps other websites from posting here.
-    if (req.method !== "POST" || !(Object.hasOwn(api, name) || Object.hasOwn(study, name) || name === "lines") || req.headers["content-type"] !== "application/json") return send(404, "{}");
+    if (req.method !== "POST" || !(Object.hasOwn(api, name) || Object.hasOwn(pages, name) || name === "lines") || req.headers["content-type"] !== "application/json") return send(404, "{}");
     let body = "";
     for await (const chunk of req) body += chunk;
     const args = JSON.parse(body || "{}");
     if (name === "lines") return await streamLines(req, res, args);
-    if (Object.hasOwn(study, name)) return send(200, JSON.stringify(await study[name](args)));
+    if (Object.hasOwn(pages, name)) return send(200, JSON.stringify(await pages[name](args)));
     send(200, JSON.stringify(await inTurn(() => api[name](args))));
   } catch (e) {
     if (res.headersSent) return res.end();

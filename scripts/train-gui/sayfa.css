@@ -1,0 +1,21 @@
+/* "Çalış" and "Gelişim": one column of cards instead of a board */
+.page { max-width: 920px; margin: 0 auto; padding: 12px 20px 40px; }
+.page > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-weight: 700; }
+.page h1 { font-size: 1.4rem; margin: 0 0 4px; } .page h2 { font-size: 1.1rem; margin: 0 0 4px; }
+.note { color: var(--muted); margin: 0 0 14px; } .error { color: #ff8f88; }
+.card { background: var(--panel); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; } .card p { margin: 0 0 12px; color: var(--soft); } .card p:last-child { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row .btn { padding: 9px 16px; text-decoration: none; color: var(--ink); } .row .btn.main { font-size: 1rem; padding: 9px 16px; }
+.row label { color: var(--muted); font-size: .88em; display: grid; gap: 3px; }
+.page select { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.page table { width: 100%; border-collapse: collapse; } .page th { text-align: left; color: var(--muted); font-size: .86em; font-weight: 600; } .page th, .page td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); } .page td.num, .page th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.page td.num + td:not(.num), .page th.num + th:not(.num) { padding-left: 14px; }
+.scroll { overflow-x: auto; }
+@media (max-width: 480px) { .page { padding: 8px 10px 30px; } .pages a { padding: 6px 9px; } .card { padding: 14px; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.tile { background: var(--panel); border-radius: 8px; padding: 14px 16px; } .tile small { display: block; color: var(--muted); } .tile b { font-size: 1.7rem; line-height: 1.25; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; margin-bottom: 14px; } .charts .card { margin: 0; }
+.chart { position: relative; } .chart svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; } .chart:focus-visible { outline: 2px solid var(--green-hi); outline-offset: 4px; }
+.chart .grid { stroke: var(--line); } .chart .ln { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .chart .dot { fill: var(--green); stroke: var(--panel); stroke-width: 2; } .chart .cross { stroke: var(--muted); } .chart text { fill: var(--muted); font-size: 12px; }
+.tip-box { position: absolute; top: 0; pointer-events: none; padding: 5px 9px; border-radius: 6px; background: var(--raise); color: var(--ink); font-size: .86em; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); } .tip-box small { display: block; color: var(--soft); }
+details summary { cursor: pointer; color: var(--muted); font-size: .88em; margin-top: 8px; }

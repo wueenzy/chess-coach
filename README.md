@@ -34,12 +34,23 @@ Kendi oyunlarından alınmış konumlarda en iyi hamleyi bulursun. Bir oturum 10
 
 - Yanlış hamlede çözüm verilmez; önce soru, sonra rakibin cevabı gösterilir. İpucu üç aşamalıdır.
 - En az 15 saniye düşünmen için bir sayaç vardır.
-- Bildiklerin 1, 3, 7 ve 21 gün sonra, yanlışların aynı gün geri gelir.
+- Bildiklerin 1, 3, 7 ve 21 gün sonra, yanlışların 10 dakika sonra sıranın önünde geri gelir.
 - Oturum bitince **koç raporu** çıkar: yeni oyunların çekilip incelenir, oyunu döndüren hamlelerin, hangi alışkanlığın puan kaybettirdiği ve uygulaman gereken tek kural yazılır. Hatalarına göre yeni bulmacalar sıranın başına eklenir.
 - **Rakibin cevabını bul** bulmacalarında hatandan sonraki konumda rakibin yerine geçer, hamleni nasıl cezalandıracağını ararsın.
 - Her bulmacanın sonunda **Koçun düşüncesi** hatanın türünü, o hamleye kaç saniye verdiğini ve kendine sorman gereken soruyu söyler.
 - Bitirdiğin bulmacalar saklanır: **Önceki / Sonraki** ile (ya da `Page Up` / `Page Down`) geri dönersin; yarım kalan bulmacan kaldığı yerden devam eder.
 - Bulmaca bitince en iyi hamlenin, senin denediklerinin ve oyunda oynadığının varyasyonlarını yan yana gezersin. Tahtada başka bir hamle oynarsan onun varyasyonları da açılır ve kaydedilir. Tahtanın solundaki puan çubuğu çözene kadar gizlidir.
+
+### Çalış
+Tek bir konuya odaklanmak için:
+
+- **Lichess taktikleri:** zayıf noktalarına ya da seçtiğin konuya göre yeni bulmacalar. Lichess'e yalnızca konu ve zorluk gönderilir.
+- **Oyun sonu alıştırmaları:** vezirle ve kaleyle mat, pat tuzakları, piyon çıkarma.
+- **Öndeyken yapılan hatalar:** kazanırken yaptığın hatalar.
+- **Açılışların:** sık geldiğin konumlarda tekrarladığın zayıf hamleler bulmacaya dönüşür.
+
+### Gelişim
+Oyun başına ağır hata, öndeyken bırakılan avantaj, hamle doğruluğu ve puanın zaman içinde; ayrıca antrenmandan önceki ve sonraki oyunlarının karşılaştırması.
 
 ### Analiz
 - **Hatalarım:** hataların türlerine ayrılır (saldırıdaki taşı unutmak, rakibin alışını ya da şahını görmemek, fırsat kaçırmak, plan hatası, öndeyken yapılanlar). Bir türe tıklayıp yalnızca onları çalışabilirsin.
@@ -56,7 +67,7 @@ Kısayollar: ok tuşları hamleler arasında gezer, yukarı/aşağı varyasyon d
 ## Gizlilik
 
 - Program yalnızca chess.com ve Lichess'e bağlanır; onlara da oyunlarını indirmek için kullanıcı adını gönderir. Başka hiçbir yere veri gitmez, takip ve hesap açma yoktur.
-- Kullanıcı adların `config.json` dosyasında, oyunların ve ilerlemen `data/` klasöründe durur. İkisi de `.gitignore` içindedir.
+- Kullanıcı adların `config.json` dosyasında, oyunların ve ilerlemen `data/` klasöründe durur. İkisi de `.gitignore` içindedir. Antrenman kaydının son 14 günlük kopyası `data/backups/` içinde tutulur; dosya bozulursa kendiliğinden geri yüklenir.
 - Sayfaya yalnızca kendi bilgisayarından erişilir.
 
 Bir hesabı menüden silince bu bilgisayardaki bütün verisi de kalıcı olarak silinir. **Her şeyi sıfırlamak için:** programı kapat, `config.json` dosyasını ve `data` klasörünü sil, yeniden başlat.

@@ -1,4 +1,5 @@
 // Aggregates for coaching: engine-free stats over games, and mistake patterns over analyses.
+import { replyWinsMaterial } from "./review.mjs";
 
 const pct = (part, whole) => (whole ? +((100 * part) / whole).toFixed(1) : null);
 const avg = (xs) => (xs.length ? +(xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(1) : null);
@@ -121,7 +122,7 @@ export function aggregateMistakes(analyses) {
       error_rate_moves_3s_plus_pct: errorRate(timed.filter((m) => m.time_spent >= 3)),
     },
     blunder_types: {
-      reply_wins_material: blunders.filter((m) => isCapture(m.opp_best_reply)).length,
+      reply_wins_material: blunders.filter(replyWinsMaterial).length,
       reply_is_check_or_mate: blunders.filter((m) => isCheck(m.opp_best_reply)).length,
       missed_capture: blunders.filter((m) => isCapture(m.best) && !isCapture(m.played)).length,
       missed_check: blunders.filter((m) => isCheck(m.best) && !isCheck(m.played)).length,

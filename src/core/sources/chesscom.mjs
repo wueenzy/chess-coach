@@ -1,10 +1,11 @@
 // chess.com Published-Data API (public, no auth): https://www.chess.com/news/view/published-data-api
 import { getJson, countPlies, DRAW_TERMINATIONS } from "./common.mjs";
 
+const SETTLE_MS = 86_400_000; // the archive of a month can lag behind a little after its end
 const API = "https://api.chess.com/pub/player";
 
-// Fetches monthly archives. Past months already in `state.months` are skipped;
-// the current and previous month are always refreshed (games may still be added).
+// Fetches monthly archives. `state.months` maps a month to the time it was last fetched; a month fetched after it
+// was over is complete and skipped. The current and previous month are always refreshed.
 // `onProgress({ done, total, games })` is called after each month, for a progress bar.
 // `maxMonths` limits a first sync to the most recent months (useful in the browser for prolific players).
 export async function fetchChesscom(username, state = {}, { now = new Date(), onProgress, maxMonths } = {}) {
@@ -16,10 +17,14 @@ export async function fetchChesscom(username, state = {}, { now = new Date(), on
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1));
     return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
   }));
+  // A state from an older version only says `true`: its newest two months may have been fetched half-way.
+  const undated = Object.keys(months).filter((m) => months[m] === true).sort();
+  if (undated.length === Object.keys(months).length) for (const m of undated.slice(-2)) fresh.add(m);
+  const complete = (m) => months[m] === true || Date.parse(months[m]) >= Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 1) + SETTLE_MS;
   const games = [];
   let requests = 0;
   const recent = maxMonths && !Object.keys(months).length ? archives.slice(-maxMonths) : archives;
-  const pending = recent.filter((url) => !months[url.split("/games/")[1]] || fresh.has(url.split("/games/")[1]));
+  const pending = recent.filter((url) => { const m = url.split("/games/")[1]; return fresh.has(m) || !complete(m); });
   for (const url of pending) {
     const month = url.split("/games/")[1];
     const data = await getJson(url);
@@ -28,7 +33,7 @@ export async function fetchChesscom(username, state = {}, { now = new Date(), on
       const n = normalizeChesscom(g, username);
       if (n) games.push(n);
     }
-    months[month] = true;
+    months[month] = now.toISOString();
     onProgress?.({ done: requests, total: pending.length, games: games.length });
   }
   return { games, state: { months }, requests };

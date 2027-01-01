@@ -1,24 +1,21 @@
 // The coach's report after a session: what the exercises and the new games show, one rule to follow,
 // and new exercises aimed at exactly those mistakes.
-import fs from "node:fs/promises";
 import path from "node:path";
 import { Chess } from "chess.js";
 import { config } from "../../src/config.mjs";
 import { cachedAnalyses, ingestAnalyses } from "../../src/exercises.mjs";
 import { loadGames } from "../../src/games.mjs";
-import { loadStore, saveStore } from "../../src/store.mjs";
+import { readJson, storeFile, updateStore, writeJson } from "../../src/store.mjs";
 import { addPuzzles } from "../../src/core/training.mjs";
 import { errorKind } from "./explain.js";
-import { gameKey, mainClass, history, writeJson } from "./library.mjs";
+import { gameKey, mainClass, history } from "./library.mjs";
 
 const FAST = 5; // seconds: a move played without looking at the reply
 const MAX_GAMES = 10, MAX_DRILLS = 5, MAX_NEW = 10;
 const WEEK = 7 * 86_400_000;
 const file = () => path.join(config.dataDir, "gui-reports.json");
 
-export async function reports() {
-  try { return { reports: JSON.parse(await fs.readFile(file(), "utf8")) }; } catch { return { reports: [] }; }
-}
+export const reports = async () => ({ reports: (await readJson(file())) ?? [] });
 
 // Everything after the previous report, or the last week when there is none.
 async function newGames(since) {
@@ -58,6 +55,7 @@ const count = (xs) => xs.reduce((t, x) => ({ ...t, [x]: (t[x] ?? 0) + 1 }), {});
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export async function makeReport({ since: from, now = new Date() } = {}) {
+  const target = storeFile();
   const { since, main, mainKeys, games, others } = await newGames(from);
   const cached = await cachedAnalyses(), byKey = new Map(cached.map(({ analysis: a }) => [gameKey(a), a]));
   const reviewed = games.filter((g) => byKey.has(gameKey(g))).map((g) => ({ g, a: byKey.get(gameKey(g)) }));
@@ -71,22 +69,23 @@ export async function makeReport({ since: from, now = new Date() } = {}) {
   const rule = grabs.length >= 2 ? "grab" : fast.length >= 2 && fast.length * 2 >= errors.length ? "fast" : top;
 
   // ---- new exercises: new games first, then older mistakes of the same kinds
-  const store = await loadStore();
-  await ingestAnalyses(store, cached, now);
   const older = earlier.flatMap((a) => a.moves.filter(wrong).map((m) => ({ a, m, kind: kindOf(m) }))).filter((e) => !top || kinds[e.kind]);
-  const drills = [];
-  for (const e of [...[...errors].sort((a, b) => b.m.loss - a.m.loss), ...older]) {
-    if (drills.length === MAX_DRILLS) break;
-    const d = replyDrill(e.a, e.m);
-    if (d && !store.puzzles[d.id]) drills.push(d);
-  }
-  addPuzzles(store, drills, now);
-  const isNew = (id) => store.puzzles[id] && !store.puzzles[id].attempts;
-  const own = errors.map((e) => `mine-${gameKey(e.a)}-${e.m.ply}`).filter(isNew);
-  // First what the opponent had, then the better move in the same position.
-  const order = [...new Set([...drills.flatMap((d) => [d.id, d.id.replace("reply-", "mine-")]).filter((id) => drills.some((d) => d.id === id) || own.includes(id)), ...own])].slice(0, MAX_NEW);
-  order.forEach((id, i) => { store.puzzles[id].due = new Date(Date.UTC(2000, 0, 1) + i * 60_000).toISOString(); }); // ahead of the queue
-  await saveStore(store);
+  const order = await updateStore(async (store) => {
+    await ingestAnalyses(store, cached, now);
+    const drills = [];
+    for (const e of [...[...errors].sort((a, b) => b.m.loss - a.m.loss), ...older]) {
+      if (drills.length === MAX_DRILLS) break;
+      const d = replyDrill(e.a, e.m);
+      if (d && !store.puzzles[d.id]) drills.push(d);
+    }
+    addPuzzles(store, drills, now);
+    const isNew = (id) => store.puzzles[id] && !store.puzzles[id].attempts;
+    const own = errors.map((e) => `mine-${gameKey(e.a)}-${e.m.ply}`).filter(isNew);
+    // First what the opponent had, then the better move in the same position.
+    const first = [...new Set([...drills.flatMap((d) => [d.id, d.id.replace("reply-", "mine-")]).filter((id) => drills.some((d) => d.id === id) || own.includes(id)), ...own])].slice(0, MAX_NEW);
+    first.forEach((id, i) => { store.puzzles[id].due = new Date(Date.UTC(2000, 0, 1) + i * 60_000).toISOString(); }); // ahead of the queue
+    return first;
+  }, target);
 
   const results = (gs) => ({ n: gs.length, win: gs.filter((g) => g.result === "win").length, loss: gs.filter((g) => g.result === "loss").length });
   const report = {

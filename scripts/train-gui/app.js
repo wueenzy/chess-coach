@@ -7,6 +7,24 @@ const PHASE = { opening: "Açılış", middlegame: "Oyun ortası", endgame: "Oyu
 const KIND = { check: "bir <b>şah</b>", capture: "bir <b>alış</b>", quiet: "<b>sakin bir hamle</b>: şah ya da alış değil" };
 const THINK = 15, SESSION = 10;
 
+// Training one thing only, chosen on the "Çalış" page: /?odak=lichess, bitiris, onde or opening:<color>:<name>.
+const wanted = new URLSearchParams(location.search).get("odak");
+const FOCUS = {
+  lichess: { name: "Lichess taktikleri", filter: { kind: "lichess" } },
+  bitiris: { name: "Oyun sonu alıştırmaları", filter: { tag: "drill" } },
+  onde: { name: "Öndeyken yapılan hatalar", filter: { tag: "thrown-win" } },
+}[wanted] ?? (wanted?.startsWith("opening:") ? { name: `Açılış: ${wanted.split(":").slice(2).join(":")}`, filter: { tag: wanted } } : null);
+const DRILLS = {
+  "drill-q-mate-g7": "Tek hamlede mat et. Dikkat: çekici bir vezir hamlesi pat yapıyor.",
+  "drill-q-mate-f8": "Tek hamlede mat et. Oynamadan önce siyah şahın kaçacak karesi kalıyor mu, bak.",
+  "drill-q-corner": "Tek hamlede mat et. Şahı hapseden her vezir hamlesi mat değildir.",
+  "drill-r-mate": "Tek hamlede mat et: kaleyle arka sıra.",
+  "drill-q-box": "Yalnız şaha karşı vezir. Vezirle şahın alanını daralt, sonra kendi şahını getir.",
+  "drill-r-cut": "Yalnız şaha karşı kale. Kaleyle şahın yolunu kes, sonra kendi şahını yaklaştır.",
+  "drill-promote": "Piyonun vezir çıkmaya bir adım uzakta. Bitir.",
+};
+const numbered = (sans) => sans.map((s, i) => `${i % 2 ? "" : `${i / 2 + 1}.`}${san(s, i % 2 ? "b" : "w")}`).join(" ");
+
 let ex, state, start, misses, hints, attempt, tried, review;
 let session = JSON.parse(sessionStorage.getItem("session") ?? "[]"); // { ok, seconds, t } per finished exercise
 let firstSeconds = null;
@@ -80,13 +98,17 @@ async function load() {
   $("review").hidden = true;
   actions();
   try {
-    const { exercise } = await api("next");
+    const { exercise } = await api("next", FOCUS?.filter);
     drawSession(await api("stats"));
     if (!exercise) {
       board.lock(true);
       setState("empty");
       status("good", "Hepsi tamam");
       $("think").hidden = true; $("meta").textContent = "";
+      if (FOCUS) {
+        say(`<b>${esc(FOCUS.name)}</b> için bekleyen bulmaca kalmadı.`, "Doğru bildiklerin 1, 3, 7 ve 21 gün sonra yeniden gelir.", '<a href="/calis">Yenisini ekle ya da başka konu seç</a>');
+        return actions(["Karışık antrenmana geç", () => { location.href = "/"; }, "main"]);
+      }
       say("Şu an bekleyen egzersiz yok.", "Yanlışların 10 dakika sonra, doğruların birkaç gün içinde geri gelir.", '<a href="/kurulum">Yeni egzersiz için oyunlarını incele</a>');
       return actions(["Yeniden bak", load, "main"]);
     }
@@ -102,6 +124,8 @@ async function show(e, note) {
   drawMeta();
   drawThought(null);
   if (ex.reply) say(`Oyunda ${san(ex.reply.played, own())} oynadın${ex.reply.seconds != null ? ` (${secs(ex.reply.seconds)})` : ""}. Şimdi <b>rakibin yerine geç</b>.`, "Bu hamleyi en iyi nasıl cezalandırır? Önce bütün şahlara, sonra bütün alışlara bak.");
+  else if (ex.drill?.line) say(`<b>${esc(ex.drill.title)}</b>, bu konuma ${ex.drill.n} oyunda geldin: ${numbered(ex.drill.line)}`, "Açılışta bu anın en iyi hamlesi ne? Önce merkez, gelişim ve rakibin tehdidi.");
+  else if (ex.drill) say(DRILLS[ex.id] ?? esc(ex.drill.goal), "Kazanılmış konumu bitirme çalışması: pat tuzağına dikkat.");
   else say(note, "En iyi hamleyi bul.", "Oynamadan önce sor: rakibin hangi <b>şahı</b>, <b>alışı</b> veya <b>tehdidi</b> var?");
   board.lock(true);
   if (ex.last) {
@@ -120,7 +144,7 @@ const secs = (s) => `${s < 10 ? String(Math.round(s * 10) / 10).replace(".", ","
 const yourTurn = () => status("", `${ex.reply ? "Rakibin yerine oyna" : "Sıra sende"}: ${ex.to_move === "white" ? "Beyaz" : "Siyah"}`);
 function drawMeta() {
   const g = ex.from_your_game;
-  $("meta").textContent = g ? `${g.date} · ${g.opening} · ${parseInt(g.move)}. hamle · ${PHASE[g.phase] ?? g.phase}` : ex.rating ? `Lichess bulmacası · ${ex.rating}` : "";
+  $("meta").textContent = g ? `${g.date} · ${g.opening} · ${parseInt(g.move)}. hamle · ${PHASE[g.phase] ?? g.phase}` : ex.rating ? `Lichess bulmacası · ${ex.rating}` : ex.drill?.line ? "Açılış çalışması" : ex.drill ? "Oyun sonu alıştırması" : "";
 }
 function setState(s) { state = s; drawWhere(); $("score").classList.toggle("show", s === "done"); }
 
@@ -239,7 +263,8 @@ async function reveal() {
 const lesson = (r) => {
   const g = r.in_your_game;
   if (ex.reply) return `${san(ex.reply.played, own())} oynamadan önce görmen gereken cevap buydu.`;
-  return g && `Oyunda ${san(g.played, mine())} oynamıştın${g.punished_by ? `; rakibin en iyi cevabı ${san(g.punished_by, theirs())} idi` : ""}.`;
+  if (ex.drill && !ex.drill.line) return "";
+  return g && `${ex.drill ? "Oyunlarında tekrar tekrar" : "Oyunda"} ${san(g.played, mine())} oynamıştın${g.punished_by ? `; rakibin en iyi cevabı ${san(g.punished_by, theirs())} idi` : ""}.`;
 };
 
 function solved(r, m, s) {
@@ -398,7 +423,7 @@ const walk = (fen, sans) => {
   return out;
 };
 const startsWith = (sans, prefix) => prefix.every((s, i) => sans[i] === s);
-const near = (a, b) => a - b < 10; // same limit as for accepting an answer
+const near = (a, b) => a - b < (ex.accept ?? 10); // same limit as for accepting an answer
 
 function firstLines(fen, best, tries, g, bestWin) {
   const lines = [];
@@ -537,7 +562,7 @@ function tell() {
   const head = san(move, mine());
   if (line.win == null || best.win == null) return say(`${head}: motor hesaplıyor…`);
   const j = judgeMove({ fen: ex.fen, san: move, winBefore: Math.max(best.win, line.win), winAfter: line.win, reply, me: own() });
-  say(`<b>${head}</b>${line === best ? " en iyi hamle" : j.cls ? " tutmuyor" : " de oynanabilir"}: ${ex.reply ? "rakibin kazanma şansı" : "kazanma şansın"} %${line.win}${line === best ? "." : `, en iyi hamleyle %${best.win}.`}`, ...j.paras.slice(j.cls ? 1 : 0).map(phrase));
+  say(`<b>${head}</b>${line === best ? " en iyi hamle" : j.cls ? " tutmuyor" : !near(best.win, line.win) ? " daha zayıf" : " de oynanabilir"}: ${ex.reply ? "rakibin kazanma şansı" : "kazanma şansın"} %${line.win}${line === best ? "." : `, en iyi hamleyle %${best.win}.`}`, ...j.paras.slice(j.cls ? 1 : 0).map(phrase));
 }
 
 // A move played on the board during the review: follow it if it is known, else open it as a new variation.
@@ -615,6 +640,10 @@ function summary() {
   if (last && sessionStorage.getItem("reported") !== last) { sessionStorage.setItem("reported", last); reportSession(last); }
 }
 
+if (FOCUS) {
+  $("focus").hidden = false;
+  $("focus").innerHTML = `<span>Yalnızca: <b>${esc(FOCUS.name)}</b></span><a href="/">Karışık ✕</a>`;
+}
 soundButton($("sound"));
 $("flip").onclick = flip;
 try {

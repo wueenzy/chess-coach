@@ -386,7 +386,9 @@ export function errorKind(fen, san, reply, best) {
   const still = after.find((x) => before.some((y) => y.square === x.square));
   if (still) return "ignored";
   if (r && (r.san.includes("#") || r.san.includes("+"))) return "check";
-  if (r ? r.captured : after.length) return "hung";
+  // Taking back in an even trade wins nothing.
+  const evenTrade = r && m.captured && r.to === m.to && VALUE[m.captured] >= VALUE[m.promotion ?? m.piece];
+  if (r ? r.captured && !evenTrade : after.length) return "hung";
   if (best && /[x+#]/.test(best)) return "missed";
   return "plan";
 }

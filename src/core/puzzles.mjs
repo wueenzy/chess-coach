@@ -1,6 +1,7 @@
 // Puzzle sources: your own mistakes (from Stockfish reviews) and the public Lichess puzzle API.
 import { Chess } from "chess.js";
 import { fetchWithRetry } from "./sources/common.mjs";
+import { replyWinsMaterial } from "./review.mjs";
 
 const isCapture = (san) => /x/.test(san || "");
 const isCheck = (san) => /[+#]/.test(san || "");
@@ -10,7 +11,7 @@ export const sameMove = (a, b) => stripSuffix(a) === stripSuffix(b);
 // What kind of mistake this was, so the training can be targeted and measured per kind.
 export function mistakeTags(m) {
   const tags = [m.phase];
-  if (isCapture(m.opp_best_reply)) tags.push("hanging-piece");
+  if (replyWinsMaterial(m)) tags.push("hanging-piece");
   if (isCheck(m.best) && !isCheck(m.played)) tags.push("missed-check");
   if (isCapture(m.best) && !isCapture(m.played)) tags.push("missed-capture");
   if (m.win_before >= 80) tags.push("thrown-win");

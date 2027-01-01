@@ -44,10 +44,12 @@ export function pickDue(store, { kind, tag, phase } = {}, now = new Date()) {
     new Date(p.due) <= now &&
     (!kind || p.kind === kind) &&
     (!phase || p.phase === phase) &&
-    (!tag || (p.tags ?? []).includes(tag) || (p.themes ?? []).includes(tag)));
+    (!tag || p.set === tag || (p.tags ?? []).includes(tag) || (p.themes ?? []).includes(tag)));
   // A multi-move puzzle already under way comes first so an interrupted session resumes.
   const started = (p) => ((p.step ?? 0) > 0 ? 1 : 0);
-  return due.sort((a, b) => started(b) - started(a) || new Date(a.due) - new Date(b.due) || a.box - b.box)[0] ?? null;
+  // A missed puzzle is repeated while it is fresh, ahead of everything that merely waits.
+  const missed = (p) => (p.attempts > 0 && p.box === 0 ? 1 : 0);
+  return due.sort((a, b) => started(b) - started(a) || missed(b) - missed(a) || new Date(a.due) - new Date(b.due) || a.box - b.box)[0] ?? null;
 }
 
 // Plain-text board, from the point of view of the side to move.
@@ -78,12 +80,14 @@ export function trainingStats(store, now = new Date()) {
     .map(([tag, hs]) => ({ tag, attempts: hs.length, success_pct: rate(hs) }))
     .sort((a, b) => a.success_pct - b.success_pct);
 
-  const days = new Set(store.history.map((h) => h.t.slice(0, 10)));
+  // Days on the player's own calendar: training after midnight belongs to the new day.
+  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  const days = new Set(store.history.map((h) => day(h.t)));
   // Consecutive days with at least one attempt, ending today (or yesterday if you haven't trained yet today).
-  const day = (t) => new Date(t).toISOString().slice(0, 10);
   let streak = 0;
-  let d = days.has(day(now)) ? now.getTime() : now.getTime() - DAY;
-  while (days.has(day(d))) { streak++; d -= DAY; }
+  const d = new Date(now);
+  if (!days.has(day(d))) d.setDate(d.getDate() - 1);
+  while (days.has(day(d))) { streak++; d.setDate(d.getDate() - 1); }
 
   return {
     puzzles: puzzles.length,

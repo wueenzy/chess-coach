@@ -7,7 +7,7 @@ import path from "node:path";
 import { config, reloadConfig, CONFIG_FILE, ACCOUNT_FOLDER } from "./config.mjs";
 import { syncAccount } from "./games.mjs";
 
-const OWN_FILES = /^(games-.*\.json|training\.json|gui-.*\.jsonl?|analysis)$/;
+const OWN_FILES = /^(games-.*\.json|training\..*|gui-.*|analysis|backups)$/;
 const readConfig = () => (existsSync(CONFIG_FILE) ? JSON.parse(readFileSync(CONFIG_FILE, "utf8")) : {});
 const same = (a, b) => ["chesscom", "lichess"].every((p) => (a[p] ?? "").toLowerCase() === (b[p] ?? "").toLowerCase());
 const folderPath = (folder) => path.join(config.baseDir, folder);

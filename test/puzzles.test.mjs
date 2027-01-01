@@ -78,3 +78,11 @@ test("normalizeLichessPuzzle", () => {
   assert.equal(p.game.url, "https://lichess.org/training/abcde");
   assert.equal(normalizeLichessPuzzle({ game: { pgn: "e4" }, puzzle: { id: "z", solution: ["a1a8"], themes: [] } }), null);
 });
+
+test("an even trade is not a hanging piece, a losing capture is", () => {
+  const base = { phase: "middlegame", best: "Kf1", win_before: 50, time_pressure: false };
+  const fen = "3r2k1/3n1ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"; // Rxd7 Rxd7 loses a rook for a knight
+  assert.ok(mistakeTags({ ...base, fen, played: "Rxd7", opp_best_reply: "Rxd7" }).includes("hanging-piece"));
+  const even = "3r2k1/3r1ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"; // rook for rook
+  assert.ok(!mistakeTags({ ...base, fen: even, played: "Rxd7", opp_best_reply: "Rxd7" }).includes("hanging-piece"));
+});
