@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Engine } from "../src/engine.mjs";
+import { replyDrill } from "../scripts/train-gui/report.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(path.join(os.tmpdir(), "chess-coach-gui-"));
@@ -67,4 +68,21 @@ test("engine: the bundled Stockfish works when none is installed", { timeout: 60
     assert.equal(r.best, "a1a8");
     assert.equal(r.mate, 1);
   } finally { e.quit(); }
+});
+
+test("report: a mistake becomes a find-the-reply exercise only when the reply forces something", () => {
+  const m = { ply: 1, move_no: "1.", side: "me", class: "blunder", fen: "4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", played: "Ra1", win_before: 60, win_after: 50, opp_best_reply: "Re1+", time_spent: 0.8, phase: "endgame" };
+  const a = { id: "x", source: "lichess", moves: [m] }, d = replyDrill(a, m);
+  assert.equal(d.id, "reply-lichess-x-1");
+  assert.equal(d.turn, "b");
+  assert.equal(d.best, "Re1+");
+  assert.equal(d.best_win_pct, 50);
+  assert.deepEqual(d.after, { played: "Ra1", seconds: 0.8, color: "w" });
+  assert.equal(replyDrill(a, { ...m, opp_best_reply: "h6" }), null);
+});
+
+test("report: works without any game or exercise", async () => {
+  await ready;
+  assert.equal((await post("report")).error !== undefined, true); // no account connected yet
+  assert.deepEqual((await post("reports")).reports, []);
 });

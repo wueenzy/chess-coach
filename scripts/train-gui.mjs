@@ -13,6 +13,7 @@ import { prepareAccount, addAccount, switchAccount, removeAccount } from "../src
 import { trainingStats } from "../src/core/training.mjs";
 import { searchLines, uciLine } from "./train-gui/lines.mjs";
 import * as library from "./train-gui/library.mjs";
+import * as coach from "./train-gui/report.mjs";
 import { nextExercise, submitAnswer, revealExercise, parseMove } from "../src/exercises.mjs";
 
 const port = Number(process.env.PORT) || 8123;
@@ -30,6 +31,8 @@ function staticFile(url) {
 let games = new Map(), gamesOf = null;
 async function gameContext(ex) {
   const { p } = await position(ex.id);
+  // Finding the reply to an own mistake: seen from the player's side of the board.
+  if (p.after) ex = { ...ex, reply: p.after, view: p.after.color === "w" ? "white" : "black", from_your_game: { date: p.game.date, opening: p.game.opening, move: p.move_no, phase: p.phase } };
   if (ex.kind !== "mine" || !p.game?.url) return ex;
   if (gamesOf !== config.dataDir || !games.has(p.game.url)) [gamesOf, games] = [config.dataDir, new Map((await loadGames({}, { autoSync: false })).map((g) => [g.url, g]))];
   const g = games.get(p.game.url);
@@ -58,7 +61,7 @@ const position = async (id) => {
 const api = {
   async switch({ id }) { switchAccount(id); return library.accounts(); },
   async remove({ id }) { await removeAccount(id); return library.accounts(); },
-  history: library.history, remember: library.saveHistory,
+  history: library.history, remember: library.saveHistory, report: () => coach.makeReport(),
   async next() {
     const r = await nextExercise();
     return r.exercise ? { exercise: await gameContext(r.exercise) } : r;
@@ -93,7 +96,7 @@ const api = {
 
 // Analysis page. These do not touch the exercise store, so they never wait for (or block) an answer.
 const study = {
-  account: library.account, accounts: library.accounts, explore: library.explore,
+  account: library.account, accounts: library.accounts, explore: library.explore, insight: coach.insight, reports: coach.reports, reportGames: coach.reportGames,
   // The download can take minutes; only saving the account waits its turn.
   async connect(names) {
     const account = await prepareAccount(names);

@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { Board } from "/board.js";
-import { $, sleep, esc, san, sound, soundButton, api, playerStrip, accountMenu, phrase, score } from "/common.js";
-import { winPct, judgeMove, lineIdea } from "/explain.js";
+import { $, sleep, esc, san, sound, soundButton, api, playerStrip, accountMenu, phrase, score, TEMPO } from "/common.js";
+import { winPct, judgeMove, lineIdea, errorKind, KINDS } from "/explain.js";
 
 const PHASE = { opening: "Açılış", middlegame: "Oyun ortası", endgame: "Oyun sonu" };
 const KIND = { check: "bir <b>şah</b>", capture: "bir <b>alış</b>", quiet: "<b>sakin bir hamle</b>: şah ya da alış değil" };
@@ -19,6 +19,19 @@ const board = new Board($("board"), { onMove: (m) => (state === "done" ? tryMove
 // ---- panel helpers
 const mine = () => (ex.to_move === "white" ? "w" : "b");
 const theirs = () => (ex.to_move === "white" ? "b" : "w");
+// The player's own side. In "find the reply" exercises (ex.reply) the move to find is the opponent's.
+const side = () => ex.view ?? ex.to_move;
+// Which side sits at the bottom. Turning a "find the reply" board is remembered for the next ones, others start normally.
+let turned = false;
+const bottom = () => ((ex.reply ? localStorage.getItem("reply-turned") === "yes" : turned) ? (side() === "white" ? "black" : "white") : side());
+function flip() {
+  if (!ex) return;
+  if (ex.reply) localStorage.setItem("reply-turned", localStorage.getItem("reply-turned") === "yes" ? "no" : "yes"); else turned = !turned;
+  if (board.flipped !== (bottom() === "black")) board.flip();
+  drawPlayers();
+  if (state === "done") drawScore();
+}
+const own = () => (side() === "white" ? "w" : "b");
 const say = (...lines) => { $("bubble").innerHTML = lines.filter(Boolean).map((l) => `<p>${l}</p>`).join(""); };
 function status(cls, text) {
   $("status").className = "status " + cls;
@@ -36,9 +49,9 @@ function actions(...list) {
 const fail = (e) => { status("bad", "Bir sorun var"); say(esc(e.message)); actions(["Yeniden dene", load, "main"]); };
 
 function drawPlayers() {
-  const g = ex.game;
-  $("me").innerHTML = playerStrip(board.chess, mine(), g?.me ?? "Sen", g?.my_rating);
-  $("opp").innerHTML = playerStrip(board.chess, theirs(), g?.opponent ?? "Rakip", g?.opp_rating);
+  const g = ex.game, away = bottom() !== side();
+  $(away ? "opp" : "me").innerHTML = playerStrip(board.chess, own(), g?.me ?? "Sen", g?.my_rating);
+  $(away ? "me" : "opp").innerHTML = playerStrip(board.chess, own() === "w" ? "b" : "w", g?.opponent ?? "Rakip", g?.opp_rating);
 }
 
 function drawSession(stats) {
@@ -83,25 +96,28 @@ async function load() {
 
 async function show(e, note) {
   const token = (attempt = {});
-  ex = e; misses = 0; hints = 0; firstSeconds = null; tried = [];
+  ex = e; turned = false; misses = 0; hints = 0; firstSeconds = null; tried = [];
   $("think").hidden = false;
   yourTurn();
   drawMeta();
-  say(note, "En iyi hamleyi bul.", "Oynamadan önce sor: rakibin hangi <b>şahı</b>, <b>alışı</b> veya <b>tehdidi</b> var?");
+  drawThought(null);
+  if (ex.reply) say(`Oyunda ${san(ex.reply.played, own())} oynadın${ex.reply.seconds != null ? ` (${secs(ex.reply.seconds)})` : ""}. Şimdi <b>rakibin yerine geç</b>.`, "Bu hamleyi en iyi nasıl cezalandırır? Önce bütün şahlara, sonra bütün alışlara bak.");
+  else say(note, "En iyi hamleyi bul.", "Oynamadan önce sor: rakibin hangi <b>şahı</b>, <b>alışı</b> veya <b>tehdidi</b> var?");
   board.lock(true);
   if (ex.last) {
-    board.set(ex.last.fen, { orientation: ex.to_move, animate: false });
+    board.set(ex.last.fen, { orientation: bottom(), animate: false });
     drawPlayers();
     await sleep(450);
     if (token !== attempt) return;
     board.play(ex.last);
-  } else board.set(ex.fen, { orientation: ex.to_move });
+  } else board.set(ex.fen, { orientation: bottom() });
   drawPlayers();
   start = Date.now();
   solving();
 }
 
-const yourTurn = () => status("", ex.to_move === "white" ? "Sıra sende: Beyaz" : "Sıra sende: Siyah");
+const secs = (s) => `${s < 10 ? String(Math.round(s * 10) / 10).replace(".", ",") : Math.round(s)} saniyede`;
+const yourTurn = () => status("", `${ex.reply ? "Rakibin yerine oyna" : "Sıra sende"}: ${ex.to_move === "white" ? "Beyaz" : "Siyah"}`);
 function drawMeta() {
   const g = ex.from_your_game;
   $("meta").textContent = g ? `${g.date} · ${g.opening} · ${parseInt(g.move)}. hamle · ${PHASE[g.phase] ?? g.phase}` : ex.rating ? `Lichess bulmacası · ${ex.rating}` : "";
@@ -115,7 +131,7 @@ function solving() {
 }
 
 function resetPosition() {
-  board.set(ex.fen, { last: ex.last, orientation: ex.to_move });
+  board.set(ex.fen, { last: ex.last, orientation: bottom() });
   drawPlayers();
 }
 
@@ -146,7 +162,7 @@ async function onMove(m) {
     board.setBadge(m.to, "bad");
     sound("bad");
     status("bad", "Tutmuyor");
-    const reply = r.refutation && (() => punish(r.refutation, m));
+    const reply = !ex.reply && r.refutation && (() => punish(r.refutation, m));
     const buttons = () => [["Tekrar dene", retry, "main"], ...(reply ? [["Rakibin cevabı", reply]] : []), ["Çözümü göster", askReveal]];
     if (misses > 1 && reply) {
       actions(...buttons());
@@ -154,7 +170,8 @@ async function onMove(m) {
       await sleep(700);
       if (token === attempt) reply();
     } else {
-      say(`${san(m.san, mine())} rakibe güçlü bir cevap bırakıyor.`, "Bu hamleden sonra hangi taşın korumasız? Hangi hat açıldı? Rakip olsan ne oynardın?");
+      if (ex.reply) say(`${san(m.san, mine())} o kadar güçlü değil, daha iyisi var.`, "Rakibin bütün şahlarını ve alışlarını tek tek say. Aynı anda iki şeye saldıran bir hamle var mı?");
+      else say(`${san(m.san, mine())} rakibe güçlü bir cevap bırakıyor.`, "Bu hamleden sonra hangi taşın korumasız? Hangi hat açıldı? Rakip olsan ne oynardın?");
       actions(...buttons());
     }
   } catch (e) {
@@ -174,7 +191,8 @@ function punish(reply, m) {
 function retry() {
   attempt = {};
   yourTurn();
-  say("Bir daha bak. Önce kendi <b>şahlarını</b>, <b>alışlarını</b> ve <b>tehditlerini</b> say, sonra rakibin cevabını kontrol et.");
+  if (ex.reply) say(`Bir daha bak: ${san(ex.reply.played, own())} neyi korumasız bıraktı, hangi hattı açtı?`);
+  else say("Bir daha bak. Önce kendi <b>şahlarını</b>, <b>alışlarını</b> ve <b>tehditlerini</b> say, sonra rakibin cevabını kontrol et.");
   resetPosition();
   start = Date.now();
   solving();
@@ -182,6 +200,7 @@ function retry() {
 
 async function hint() {
   hints++;
+  if (hints === 1 && ex.reply) return say(`${san(ex.reply.played, own())} oynayan taş nereden ayrıldı, nereye geldi?`, "Şah çekip aynı anda bir taşa saldıran hamle ara.");
   if (hints === 1) return say("Rakibin son hamlesine bak: şu an neyi tehdit ediyor?", "Sonra korumasız taşları say, hem senin hem rakibin.");
   try {
     const h = await api("hint", { id: ex.id });
@@ -219,6 +238,7 @@ async function reveal() {
 
 const lesson = (r) => {
   const g = r.in_your_game;
+  if (ex.reply) return `${san(ex.reply.played, own())} oynamadan önce görmen gereken cevap buydu.`;
   return g && `Oyunda ${san(g.played, mine())} oynamıştın${g.punished_by ? `; rakibin en iyi cevabı ${san(g.punished_by, theirs())} idi` : ""}.`;
 };
 
@@ -249,6 +269,89 @@ function finish(ok, r, bestLine, shown, revealed) {
   openReview(entry, shown);
 }
 
+// ---- the coach's thoughts on the mistake behind an exercise
+async function drawThought(entry) {
+  const el = $("thought");
+  el.hidden = true;
+  if (!entry || ex.kind !== "mine") return;
+  let t;
+  try { t = entry.insight ?? (await api("insight", { id: ex.id })); } catch { return; }
+  if (!t.kind || review?.entry !== entry) return;
+  entry.insight = t;
+  const [name, , habit] = KINDS[t.kind], best = entry.lines[0].vars[0].sans[0], played = ex.reply?.played ?? entry.game?.played;
+  const tries = ex.reply ? [] : entry.lines.filter((l) => l.flags.wrong && !l.flags.best).flatMap((l) => {
+    const [move, reply] = l.vars[0].sans;
+    try { return [`${san(move, mine())} denemen: ${KINDS[errorKind(ex.fen, move, reply, best)][0].toLocaleLowerCase("tr")}.`]; } catch { return []; }
+  });
+  el.innerHTML = `<b>Koçun düşüncesi</b>
+    <p>Oyunda ${san(played, own())} hamlesini ${t.s != null ? `<b>${secs(t.s)}</b> ` : ""}oynadın; şansın %${t.before} iken %${t.after} oldu.${t.s != null && t.s < 5 ? " Bu kadar kısa sürede rakibin cevabını görmen mümkün değildi." : t.s > 25 ? " Düşündün ama yanlış yere baktın: süre değil, soru eksikti." : ""}</p>
+    <p>Türü: <b>${name}</b>. İncelenen ${t.total} hatanın ${t.same} tanesi böyle.${t.before >= 70 ? " Üstelik öndeydin: önde olan basitleştirir, risk almaz." : ""}</p>
+    ${tries.length ? `<p>${tries.join(" ")}</p>` : ""}<p class="habit">Kendine sor: ${habit}</p>`;
+  el.hidden = false;
+}
+
+// ---- report after a session
+const RULES = {
+  grab: "Bir şey almadan önce elini çek ve sor: aldıktan sonra rakibin şahı ya da çatalı var mı?",
+  fast: "Hamleyi seçince 5 saniye bekle ve sor: rakip buna ne oynar?",
+  ...Object.fromEntries(Object.entries(KINDS).map(([k, x]) => [k, `Her hamleden önce sor: ${x[2]}`])),
+};
+const num = (x) => x.toFixed(2).replace(".", ",");
+function reportHtml(r) {
+  const s = r.session, g = r.games, out = [];
+  const kinds = (k) => Object.entries(k).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${KINDS[x][0].toLocaleLowerCase("tr")} (${n})`).join(", ");
+  out.push(`<h2>Koç raporu <small>${new Date(r.t).toLocaleString("tr", { dateStyle: "long", timeStyle: "short" })}</small></h2>`);
+  if (r.note?.length) out.push(`<section class="note-box"><h3>Koçunun notu</h3>${r.note.map((p) => `<p>${esc(p)}</p>`).join("")}</section>`);
+  if (r.rule) out.push(`<section class="rule"><h3>Tek kural</h3><p>${RULES[r.rule]}</p></section>`);
+  if (s.n) out.push(`<h3>Bulmacalar</h3><p>İlk denemede <b>${s.ok}/${s.n}</b>${s.seconds != null ? `, ilk hamlen için ortalama <b>${Math.round(s.seconds)} saniye</b>` : ""}.${Object.keys(s.kinds).length ? ` Kaçırdıkların: ${kinds(s.kinds)}.` : ""}</p>`);
+  out.push(`<h3>Yeni oyunların</h3>`);
+  if (!g.n) out.push(`<p>Bu sürede yeni ${TEMPO[r.main] ?? ""} oyunun yok. Bulmacalar tek başına yetmez: birkaç oyun oyna, sonra yeni rapor hazırla.</p>`);
+  else {
+    out.push(`<p>${g.n} ${TEMPO[r.main] ?? ""} oyunu: <b>${g.win} galibiyet, ${g.loss} yenilgi</b>${g.n - g.win - g.loss ? `, ${g.n - g.win - g.loss} beraberlik` : ""}.${g.blunders != null ? ` Oyun başına <b>${num(g.blunders)}</b> ağır hata${g.before != null ? `; önceki ${g.before_n} oyunda ${num(g.before)}` : ""}.${g.reviewed < 20 ? ` ${g.reviewed} oyun kesin konuşmak için az.` : ""}` : ""}</p>`);
+    if (r.turning.length) out.push(`<table><tr><th>Rakip</th><th>En pahalı hamlen</th><th>Süre</th><th>Şansın</th><th></th></tr>${r.turning.map((t) => `<tr><td>${esc(t.opponent)} <small>${{ win: "kazandın", loss: "kaybettin", draw: "berabere" }[t.result]}</small></td><td>${t.move_no}${t.move_no.endsWith("...") ? "" : " "}${san(t.played, t.color === "white" ? "w" : "b")}<small>${KINDS[t.kind][0]}</small></td><td class="${t.s != null && t.s < 5 ? "low" : ""}">${t.s != null ? `${String(Math.round(t.s * 10) / 10).replace(".", ",")} sn` : "–"}</td><td>%${t.before} → %${t.after}</td><td><a href="/analiz#game=${encodeURIComponent(t.game)}&ply=${t.ply}&find=1">Daha iyisini bul</a></td></tr>`).join("")}</table>`);
+  }
+  const seen = [];
+  if (r.grabs >= 2) seen.push(`${r.grabs} hatan <b>5 saniyeden kısa sürede yapılan bir alış</b>. Taş bedava görününce cevaba bakmadan alıyorsun.`);
+  else if (r.fast) seen.push(`${r.errors} hatanın ${r.fast} tanesini 5 saniyeden kısa sürede oynadın.`);
+  const thrown = r.turning.filter((t) => t.before >= 70 && t.result !== "win").length;
+  if (thrown) seen.push(`${thrown} oyunda %70 ve üstü öndeyken puan bıraktın. Öndeyken soru değişir: "nasıl kazanırım" değil, "rakip beni nasıl rahatsız eder".`);
+  if (Object.keys(r.kinds).length) seen.push(`Oyun ve bulmacalarda hata türlerin: ${kinds(r.kinds)}.`);
+  for (const o of r.others) if (o.n >= 4 && o.win / o.n < 0.4) seen.push(`${TEMPO[o.time_class] ?? o.time_class}: ${o.n} oyunda ${o.win} galibiyet. Hızlı oyun, acele alışkanlığını besler; bir süre uzun tempoda kal.`);
+  if (seen.length) out.push(`<h3>Ne görüyorum</h3><ul>${seen.map((x) => `<li>${x}</li>`).join("")}</ul>`);
+  const a = r.added;
+  out.push(`<h3>Yeni antrenmanın</h3><p>${a.reply + a.own ? `${[a.reply && `<b>${a.reply}</b> "rakibin cevabını bul"`, a.own && `<b>${a.own}</b> "daha iyi hamleyi bul"`].filter(Boolean).join(" ve ")} bulmacası eklendi ve sıranın başına kondu.` : "Bu kez eklenecek yeni hata çıkmadı; bekleyen bulmacalarınla devam et."}</p>`);
+  return out.join("");
+}
+let working = false;
+function showReport(r) {
+  $("report-body").innerHTML = r ? reportHtml(r) : "<h2>Koç raporu</h2><p>Henüz rapor yok. Yeni oyunlarını ve son bulmacalarını inceleyip sana özel bir rapor ve yeni bulmacalar hazırlayayım.</p>";
+  const buttons = [[r ? "Antrenmana başla" : "Kapat", () => { $("report").close(); if (r && ["summary", "empty"].includes(state)) fresh(); }, "main"], [r ? "Yeni rapor hazırla" : "Rapor hazırla", makeReport]];
+  $("report-actions").replaceChildren(...buttons.map(([label, run, cls = ""]) => Object.assign(document.createElement("button"), { className: `btn ${cls}`, textContent: label, onclick: run })));
+  if (!$("report").open) $("report").showModal();
+  $("report").scrollTop = 0;
+}
+async function makeReport() {
+  if (working) return $("report").open || $("report").showModal();
+  working = true;
+  const step = (text) => { $("report-body").innerHTML = `<h2>Koç raporu</h2><p>${text}</p>`; $("report-actions").replaceChildren(); if (!$("report").open) $("report").showModal(); };
+  try {
+    step("Yeni oyunların çekiliyor…");
+    await api("sync").catch(() => {}); // offline: work with what is here
+    const { ids } = await api("reportGames");
+    for (const [i, id] of ids.entries()) { step(`Oyunların inceleniyor: ${i + 1} / ${ids.length}`); await api("review", { id }).catch(() => {}); }
+    step("Rapor ve yeni bulmacalar hazırlanıyor…");
+    showReport(await api("report"));
+    drawSession(await api("stats"));
+  } catch (e) { showReport(null); $("report-body").insertAdjacentHTML("beforeend", `<p class="acct-error">${esc(e.message)}</p>`); }
+  working = false;
+}
+async function reportSession(last) {
+  const made = (await api("reports").catch(() => ({ reports: [] }))).reports.at(-1);
+  if (made?.t > last) showReport(made); else makeReport();
+}
+const fresh = () => { session = []; sessionStorage.removeItem("session"); load(); };
+$("report-open").onclick = async () => { if (working) return makeReport(); try { showReport((await api("reports")).reports.at(-1)); } catch (e) { fail(e); } };
+
 // ---- earlier exercises
 function drawWhere() {
   const busy = state === "loading" || state === "checking", ended = at === past.length;
@@ -263,7 +366,7 @@ function visit(i) {
   attempt = {};
   at = i;
   const e = past[i];
-  ex = e.ex;
+  ex = e.ex; turned = false;
   drawMeta();
   status(e.ok ? "good" : "", e.ok ? "İlk denemede bilmiştin" : e.revealed ? "Çözüme bakmıştın" : "Sonradan bulmuştun");
   say(`En iyi hamle ${san(e.lines[0].vars[0].sans[0], mine())}.`, lesson({ in_your_game: e.game }), "Hamlelere tıklayarak varyasyonlarını gez.");
@@ -275,7 +378,7 @@ function resume() {
   live = null; review = null; attempt = {};
   at = past.length;
   $("review").hidden = true; $("think").hidden = false;
-  yourTurn(); drawMeta();
+  drawThought(null); yourTurn(); drawMeta();
   say("Kaldığın yerden devam: en iyi hamleyi bul.");
   resetPosition();
   solving();
@@ -307,8 +410,8 @@ function firstLines(fen, best, tries, g, bestWin) {
     Object.assign(l.flags, flags);
   };
   add(best, { best: true }, bestWin);
-  for (const t of tries) add([t.san, t.reply], { tried: true });
-  if (g) add([g.played, g.punished_by], { played: true }, bestWin == null ? null : Math.max(0, bestWin - g.winning_chances_lost));
+  for (const t of tries) add([t.san, t.reply], { tried: true, ...(t.ok ? {} : { wrong: true }) });
+  if (g?.played) add([g.played, g.punished_by], { played: true }, bestWin == null ? null : Math.max(0, bestWin - g.winning_chances_lost));
   return lines;
 }
 
@@ -354,11 +457,12 @@ function openReview(entry, shown) {
   setState("done");
   $("think").hidden = true;
   $("review").hidden = false;
-  const link = ex.id.match(/^mine-(.+)-(\d+)$/); // game and ply, for the analysis page
+  const link = ex.id.match(/^(?:mine|reply)-(.+)-(\d+)$/); // game and ply, for the analysis page
   const last = at === past.length - 1;
   actions([live ? "Bulmacama dön" : last && session.length >= SESSION ? "Sonucu gör" : last ? "Sonraki" : "Yeni bulmaca", () => (live ? resume() : load()), "main"],
     ...(link ? [["Oyunda incele", () => { location.href = `/analiz#game=${link[1]}&ply=${link[2]}`; }]] : []));
   const badge = board.badge; // the verdict on a move just played stays visible
+  drawThought(entry);
   go(1, true);
   if (badge && badge.sq === board.last?.to) board.setBadge(badge.sq, badge.kind);
   fill(entry);
@@ -377,12 +481,12 @@ function drawReview() {
       return `<span class="pair">${m.color === "w" ? `<span class="no">${no}.</span>` : i === 0 ? `<span class="no">${no}…</span>` : ""}<button data-v="${k}" data-i="${i + 1}" class="${x === v && index === i + 1 ? "on" : ""}">${san(m.san, m.color)}</button></span>`;
     }).join("");
     let idea = "";
-    if (x === v && moves.length > 1) try { idea = lineIdea(moves[0].after, x.sans.slice(1), mine()); } catch {}
-    return `<div class="vline${x === v ? " on" : ""}"><b class="win" title="Bu varyasyonda kazanma şansın">${x.win != null ? `%${x.win}` : "…"}</b><div class="moves">${row}</div>${x.own ? `<button class="cut" data-cut="${k}" title="Varyasyonu sil" aria-label="Varyasyonu sil">✕</button>` : ""}${idea ? `<p>${esc(idea)}</p>` : ""}</div>`;
+    if (x === v && moves.length > 1) try { idea = lineIdea(moves[0].after, x.sans.slice(1), own()); } catch {}
+    return `<div class="vline${x === v ? " on" : ""}"><b class="win" title="Bu varyasyonda ${ex.reply ? "rakibin" : "senin"} kazanma şansı${ex.reply ? "" : "n"}">${x.win != null ? `%${x.win}` : "…"}</b><div class="moves">${row}</div>${x.own ? `<button class="cut" data-cut="${k}" title="Varyasyonu sil" aria-label="Varyasyonu sil">✕</button>` : ""}${idea ? `<p>${esc(idea)}</p>` : ""}</div>`;
   }).join("") + (line.win == null ? '<p class="tip">Motor varyasyonları hesaplıyor…</p>' : "");
   for (const b of document.querySelectorAll("[data-nav]")) b.disabled = /first|prev/.test(b.dataset.nav) ? index === 0 : index === v.sans.length;
   $("chance").innerHTML = entry.lines.filter((l) => win(l) != null).map((l) => `<span>${san(l.vars[0].sans[0], mine())}</span><div class="bar${bad(l) ? " bad" : ""}"><i style="width:${win(l)}%"></i></div><b>%${Math.round(win(l))}</b>`).join("")
-    + `<small>Motora göre kazanma şansın${entry.game?.game ? ` · <a href="${esc(entry.game.game)}" target="_blank" rel="noopener">Oyunu aç</a>` : ""}</small>`;
+    + `<small>Motora göre ${ex.reply ? "rakibin kazanma şansı" : "kazanma şansın"}${entry.game?.game ? ` · <a href="${esc(entry.game.game)}" target="_blank" rel="noopener">Oyunu aç</a>` : ""}</small>`;
 }
 
 function go(index, quiet) {
@@ -391,7 +495,7 @@ function go(index, quiet) {
   index = Math.max(0, Math.min(moves.length, index));
   const m = moves[index - 1], changed = index !== review.index;
   review.index = index;
-  board.set(m?.after ?? ex.fen, { last: m ?? ex.last, orientation: ex.to_move });
+  board.set(m?.after ?? ex.fen, { last: m ?? ex.last, orientation: bottom() });
   board.lock(false);
   const best = review.entry.lines[0], l = review.line, a = best.win ?? best.guess, b = l.win ?? l.guess;
   if (m) board.addArrow(m.from, m.to, l === best || (a != null && b != null && near(a, b)) ? "good" : "bad");
@@ -432,8 +536,8 @@ function tell() {
   review.told = true;
   const head = san(move, mine());
   if (line.win == null || best.win == null) return say(`${head}: motor hesaplıyor…`);
-  const j = judgeMove({ fen: ex.fen, san: move, winBefore: Math.max(best.win, line.win), winAfter: line.win, reply, me: mine() });
-  say(`<b>${head}</b>${line === best ? " en iyi hamle" : j.cls ? " tutmuyor" : " de oynanabilir"}: kazanma şansın %${line.win}${line === best ? "." : `, en iyi hamleyle %${best.win}.`}`, ...j.paras.slice(j.cls ? 1 : 0).map(phrase));
+  const j = judgeMove({ fen: ex.fen, san: move, winBefore: Math.max(best.win, line.win), winAfter: line.win, reply, me: own() });
+  say(`<b>${head}</b>${line === best ? " en iyi hamle" : j.cls ? " tutmuyor" : " de oynanabilir"}: ${ex.reply ? "rakibin kazanma şansı" : "kazanma şansın"} %${line.win}${line === best ? "." : `, en iyi hamleyle %${best.win}.`}`, ...j.paras.slice(j.cls ? 1 : 0).map(phrase));
 }
 
 // A move played on the board during the review: follow it if it is known, else open it as a new variation.
@@ -481,7 +585,9 @@ $("review").addEventListener("click", (e) => {
   if (d.v) { review.v = line.vars[d.v]; go(Number(d.i)); }
 });
 document.addEventListener("keydown", (e) => {
+  if ($("report").open) return;
   if (e.key === "Escape") return board.deselect();
+  if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) return flip();
   if (e.key === "PageUp" && !$("older").disabled) { e.preventDefault(); return visit(at - 1); }
   if (e.key === "PageDown" && !$("newer").disabled) { e.preventDefault(); return visit(at + 1); }
   if (!review) return;
@@ -502,11 +608,15 @@ function summary() {
   say(`İlk denemede <b>${ok}</b> doğru, <b>${session.length - ok}</b> yanlış.`,
     timed.length && `İlk hamlen için ortalama <b>${avg} saniye</b> düşündün.`,
     fast.length && `${fast.length} hamleyi ${THINK} saniyeden kısa sürede oynadın${fastWrong ? `; ${fastWrong} tanesi yanlıştı` : ""}.`,
-    "Yukarıdaki noktalara ya da Önceki düğmesine basarak bulmacalara geri dönebilirsin.", "Hatalarını Analiz sayfasında tek tek inceleyebilirsin. Claude Code kullanıyorsan ona \"bitti\" yaz, birlikte bakın.");
-  actions(["Yeni oturum", () => { session = []; sessionStorage.removeItem("session"); load(); }, "main"]);
+    "Yukarıdaki noktalara ya da Önceki düğmesine basarak bulmacalara geri dönebilirsin.", "Hatalarını Analiz sayfasında tek tek inceleyebilirsin. Claude Code kullanıyorsan ona \"bitti\" yaz, notlarını rapora eklesin.");
+  drawThought(null);
+  actions(["Yeni oturum", fresh, "main"]);
+  const last = session.at(-1)?.t; // one report per session, also after looking back at its exercises
+  if (last && sessionStorage.getItem("reported") !== last) { sessionStorage.setItem("reported", last); reportSession(last); }
 }
 
 soundButton($("sound"));
+$("flip").onclick = flip;
 try {
   account = await accountMenu($("acct"));
   past = (await api("history")).entries;

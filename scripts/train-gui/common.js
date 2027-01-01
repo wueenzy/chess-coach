@@ -77,7 +77,7 @@ export const score = (l) => (l.mate != null ? `M${Math.abs(l.mate)}` : `${l.cp >
 // ---- saved accounts: switch, add, delete
 export const accountName = (a) => [a.chesscom, a.lichess && (a.chesscom?.toLowerCase() === a.lichess.toLowerCase() ? null : a.lichess)].filter(Boolean).join(" + ");
 // What the browser remembers belongs to the account it was saved under.
-export function forgetPageState() { sessionStorage.removeItem("session"); localStorage.removeItem("tempo"); }
+export function forgetPageState() { sessionStorage.removeItem("session"); sessionStorage.removeItem("reported"); localStorage.removeItem("tempo"); }
 export async function accountMenu(el) {
   const { active, accounts } = await api("accounts");
   if (active == null) { el.hidden = true; return null; }

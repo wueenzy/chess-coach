@@ -368,6 +368,15 @@ export function lineIdea(fen, sans, me) {
 export const CLASS_TR = { blunder: "ağır hata", mistake: "hata", inaccuracy: "küçük hata" };
 export const classify = (loss) => (loss >= 30 ? "blunder" : loss >= 20 ? "mistake" : loss >= 10 ? "inaccuracy" : null);
 
+// Name, description and the question that prevents it.
+export const KINDS = {
+  ignored: ["Saldırıdaki taşı unuttun", "Taşın zaten saldırı altındaydı, hamlen başka bir şeyle ilgiliydi.", "Şu an hangi taşlarım saldırı altında?"],
+  hung: ["Rakibin alışını görmedin", "Hamlenden sonra rakip bir taş ya da piyon alıyor.", "Bu hamleden sonra rakip neyi alabilir?"],
+  check: ["Rakibin şahını görmedin", "Cevap şahla geliyor ve arkasından bir şey kaybediyorsun.", "Bu hamleden sonra rakibin hangi şahları var?"],
+  missed: ["Kendi fırsatını kaçırdın", "Rakibin cevabı sakin; senin zorlayıcı bir hamlen vardı.", "Benim şahlarım, alışlarım ve tehditlerim neler?"],
+  plan: ["Plan hatası", "Ortada alış ya da şah yok; konumu yanlış değerlendirdin.", "En kötü duran taşım hangisi, onu nasıl iyileştiririm?"],
+};
+
 // Why a move was wrong. Categories drive the personal profile.
 export function errorKind(fen, san, reply, best) {
   const c = new Chess(fen), us = c.turn();

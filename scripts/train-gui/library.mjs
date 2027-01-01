@@ -10,12 +10,12 @@ import { loadGames, filterGames, syncGames } from "../../src/games.mjs";
 import { errorKind } from "./explain.js";
 import { searchLines } from "./lines.mjs";
 
-const key = (g) => `${g.source || "chesscom"}-${g.id}`;
-const reviews = async () => new Map((await cachedAnalyses()).map(({ analysis: a }) => [key(a), a]));
+export const gameKey = (g) => `${g.source || "chesscom"}-${g.id}`;
+const reviews = async () => new Map((await cachedAnalyses()).map(({ analysis: a }) => [gameKey(a), a]));
 const allGames = () => loadGames({}, { autoSync: false });
 const tally = (gs) => gs.reduce((t, g) => ({ ...t, [g.time_class]: (t[g.time_class] ?? 0) + 1 }), {});
 // The time control class played most in the latest 200 games.
-const mainClass = (gs) => Object.entries(tally([...gs].sort((a, b) => b.end_time - a.end_time).slice(0, 200))).sort((a, b) => b[1] - a[1])[0]?.[0];
+export const mainClass = (gs) => Object.entries(tally([...gs].sort((a, b) => b.end_time - a.end_time).slice(0, 200))).sort((a, b) => b[1] - a[1])[0]?.[0];
 
 // ---- account
 export const connected = () => Boolean(config.usernames.chesscom || config.usernames.lichess);
@@ -42,14 +42,14 @@ export async function listGames({ color, result, opening, time_class, offset = 0
   return {
     total: found.length, time_class, classes: tally(all),
     games: found.slice(offset, offset + limit).map((g) => ({
-      id: key(g), date: g.date, color: g.color, result: g.result, opponent: g.opponent, opp_rating: g.opp_rating, my_rating: g.my_rating,
-      opening: g.opening, moves: Math.ceil(g.moves / 2), me: done.get(key(g))?.me ?? null,
+      id: gameKey(g), date: g.date, color: g.color, result: g.result, opponent: g.opponent, opp_rating: g.opp_rating, my_rating: g.my_rating,
+      opening: g.opening, moves: Math.ceil(g.moves / 2), me: done.get(gameKey(g))?.me ?? null,
     })),
   };
 }
 
 export async function openGame({ id }) {
-  const g = (await allGames()).find((x) => key(x) === id);
+  const g = (await allGames()).find((x) => gameKey(x) === id);
   if (!g) throw new Error("oyun bulunamadı");
   const c = new Chess();
   c.loadPgn(g.pgn);
@@ -62,7 +62,7 @@ export async function openGame({ id }) {
 
 // Reviews the game if needed (a few seconds); its mistakes then also become exercises.
 export async function reviewGame({ id }) {
-  const g = (await allGames()).find((x) => key(x) === id);
+  const g = (await allGames()).find((x) => gameKey(x) === id);
   if (!g) throw new Error("oyun bulunamadı");
   return slim(await analyzeGame(g, config.depth.batch));
 }
@@ -75,13 +75,13 @@ const slim = (a) => a && {
 // Every reviewed mistake with its kind, plus results and quality of play per opening.
 export async function profile({ time_class } = {}) {
   const done = [...(await reviews()).values()].sort((a, b) => (a.date < b.date ? 1 : -1));
-  const games = new Map((await allGames()).map((g) => [key(g), g]));
+  const games = new Map((await allGames()).map((g) => [gameKey(g), g]));
   const mistakes = [];
   for (const a of done) for (const m of a.moves) {
     if (m.side !== "me" || !m.class || m.class === "inaccuracy") continue;
     mistakes.push({
-      game: key(a), ply: m.ply, move_no: m.move_no, played: m.played, fen: m.fen, cls: m.class, loss: Math.round(m.loss), before: Math.round(m.win_before),
-      phase: m.phase, date: a.date, color: a.color, opponent: games.get(key(a))?.opponent, s: m.time_spent,
+      game: gameKey(a), ply: m.ply, move_no: m.move_no, played: m.played, fen: m.fen, cls: m.class, loss: Math.round(m.loss), before: Math.round(m.win_before),
+      phase: m.phase, date: a.date, color: a.color, opponent: games.get(gameKey(a))?.opponent, s: m.time_spent,
       kind: errorKind(m.fen, m.played, m.opp_best_reply, m.best), ahead: m.win_before >= 70,
     });
   }
@@ -89,10 +89,10 @@ export async function profile({ time_class } = {}) {
   const recent = filterGames([...games.values()], { time_class }).sort((a, b) => b.end_time - a.end_time).slice(0, 200);
   const groups = {};
   for (const g of recent) (groups[`${g.color}|${family(g.opening)}`] ||= []).push(g);
-  const byId = new Map(done.map((a) => [key(a), a]));
+  const byId = new Map(done.map((a) => [gameKey(a), a]));
   const openings = Object.entries(groups).filter(([, gs]) => gs.length >= 5).map(([k, gs]) => {
     // My winning chances after move 12, in the reviewed games that got that far.
-    const exits = gs.map((g) => byId.get(key(g))?.moves[23]).filter(Boolean).map((m) => (m.side === "me" ? m.win_after : 100 - m.win_after));
+    const exits = gs.map((g) => byId.get(gameKey(g))?.moves[23]).filter(Boolean).map((m) => (m.side === "me" ? m.win_after : 100 - m.win_after));
     return { color: k.split("|")[0], name: k.split("|")[1], n: gs.length, score: pct(gs), exits: exits.length, exit: exits.length ? Math.round(exits.reduce((a, b) => a + b, 0) / exits.length) : null };
   }).sort((a, b) => b.n - a.n);
   return { reviewed: done.length, recent: recent.length, time_class, mistakes, openings };
@@ -107,7 +107,7 @@ const savedFile = () => path.join(config.dataDir, "gui-variations.json");
 async function loadSaved() {
   try { return JSON.parse(await fs.readFile(savedFile(), "utf8")); } catch { return {}; }
 }
-async function writeJson(file, data) {
+export async function writeJson(file, data) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file + ".tmp", JSON.stringify(data));
   await fs.rename(file + ".tmp", file);

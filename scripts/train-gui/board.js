@@ -52,6 +52,16 @@ export class Board {
     this.draw();
   }
 
+  // Turns the board around; marks, arrows and the position stay.
+  flip() {
+    this.closePromo();
+    this.cancelDrag();
+    this.flipped = !this.flipped;
+    this.drawCoords();
+    this.sync(false);
+    this.draw();
+  }
+
   // Plays a legal move (SAN or {from,to,promotion}) and shows it.
   play(move, { animate = true, sound = true } = {}) {
     const m = this.chess.move(move);

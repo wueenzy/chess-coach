@@ -35,6 +35,9 @@ Kendi oyunlarından alınmış konumlarda en iyi hamleyi bulursun. Bir oturum 10
 - Yanlış hamlede çözüm verilmez; önce soru, sonra rakibin cevabı gösterilir. İpucu üç aşamalıdır.
 - En az 15 saniye düşünmen için bir sayaç vardır.
 - Bildiklerin 1, 3, 7 ve 21 gün sonra, yanlışların aynı gün geri gelir.
+- Oturum bitince **koç raporu** çıkar: yeni oyunların çekilip incelenir, oyunu döndüren hamlelerin, hangi alışkanlığın puan kaybettirdiği ve uygulaman gereken tek kural yazılır. Hatalarına göre yeni bulmacalar sıranın başına eklenir.
+- **Rakibin cevabını bul** bulmacalarında hatandan sonraki konumda rakibin yerine geçer, hamleni nasıl cezalandıracağını ararsın.
+- Her bulmacanın sonunda **Koçun düşüncesi** hatanın türünü, o hamleye kaç saniye verdiğini ve kendine sorman gereken soruyu söyler.
 - Bitirdiğin bulmacalar saklanır: **Önceki / Sonraki** ile (ya da `Page Up` / `Page Down`) geri dönersin; yarım kalan bulmacan kaldığı yerden devam eder.
 - Bulmaca bitince en iyi hamlenin, senin denediklerinin ve oyunda oynadığının varyasyonlarını yan yana gezersin. Tahtada başka bir hamle oynarsan onun varyasyonları da açılır ve kaydedilir. Tahtanın solundaki puan çubuğu çözene kadar gizlidir.
 
@@ -48,7 +51,7 @@ Kendi oyunlarından alınmış konumlarda en iyi hamleyi bulursun. Bir oturum 10
 ### Hesaplar
 Sağ üstteki kullanıcı adına tıkla: kayıtlı hesapların arasında geçiş yap, **+ Hesap ekle** ile yenisini ekle ya da ✕ ile sil. Her hesabın oyunları, incelemeleri ve antrenmanı ayrı tutulur.
 
-Kısayollar: ok tuşları hamleler arasında gezer, yukarı/aşağı varyasyon değiştirir, `F` tahtayı çevirir.
+Kısayollar: ok tuşları hamleler arasında gezer, yukarı/aşağı varyasyon değiştirir, `F` tahtayı çevirir (antrenmanda da).
 
 ## Gizlilik
 

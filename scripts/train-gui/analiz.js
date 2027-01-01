@@ -2,18 +2,11 @@
 import { Chess } from "chess.js";
 import { Board } from "/board.js";
 import { $, sleep, esc, san, sound, soundButton, api, playerStrip, accountMenu, phrase, score, TEMPO } from "/common.js";
-import { describePosition, positionChanges, judgeMove, lineIdea, lineResult, winPct, classify, CLASS_TR } from "/explain.js";
+import { describePosition, positionChanges, judgeMove, lineIdea, lineResult, winPct, classify, CLASS_TR, KINDS } from "/explain.js";
 
 const START = new Chess().fen(), DEPTH = 20;
 const GLYPH = { blunder: "??", mistake: "?", inaccuracy: "?!" };
 const RESULT = { win: ["G", "win"], loss: ["M", "loss"], draw: ["B", ""] };
-const KINDS = {
-  ignored: ["Saldırıdaki taşı unuttun", "Taşın zaten saldırı altındaydı, hamlen başka bir şeyle ilgiliydi."],
-  hung: ["Rakibin alışını görmedin", "Hamlenden sonra rakip bir taş ya da piyon alıyor."],
-  check: ["Rakibin şahını görmedin", "Cevap şahla geliyor ve arkasından bir şey kaybediyorsun."],
-  missed: ["Kendi fırsatını kaçırdın", "Rakibin cevabı sakin; senin zorlayıcı bir hamlen vardı."],
-  plan: ["Plan hatası", "Ortada alış ya da şah yok; konumu yanlış değerlendirdin."],
-};
 
 let game = null, root, node, me = "w", flipped = false;
 let hidden = false; // "find it yourself" mode: engine lines stay covered until asked for
@@ -497,5 +490,5 @@ soundButton($("sound"));
 accountMenu($("acct")).catch(() => {});
 root = node = make(null); root.main = true;
 const hash = new URLSearchParams(location.hash.slice(1));
-if (hash.get("game")) openGame(hash.get("game"), { ply: Number(hash.get("ply") ?? 1) - 1 });
+if (hash.get("game")) openGame(hash.get("game"), hash.has("find") ? { ply: Number(hash.get("ply")), find: true } : { ply: Number(hash.get("ply") ?? 1) - 1 });
 else { show(root); view("mistakes"); }
