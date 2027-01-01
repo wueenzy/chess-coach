@@ -23,9 +23,9 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": 
 function staticFile(url) {
   if (url === "/") return `${GUI}/index.html`;
   if (url === "/kurulum") return `${GUI}/kurulum.html`;
-  if (["/analiz", "/calis", "/gelisim"].includes(url)) return `${GUI}${url}.html`;
+  if (["/analiz", "/calis", "/gelisim", "/bitir"].includes(url)) return `${GUI}${url}.html`;
   if (url === "/chess.js") return "node_modules/chess.js/dist/esm/chess.js";
-  return /^\/((?:style|analiz|kurulum|sayfa)\.css|(?:app|analiz|calis|gelisim|kurulum|board|common|explain)\.js|pieces\/[wb][KQRBNP]\.svg)$/.test(url) ? GUI + url : null;
+  return /^\/((?:style|analiz|kurulum|sayfa)\.css|(?:app|bitir|finish|analiz|calis|gelisim|kurulum|board|common|explain)\.js|pieces\/[wb][KQRBNP]\.svg)$/.test(url) ? GUI + url : null;
 }
 
 // Players, ratings and the move that led to the exercise, from the cached game.
@@ -136,7 +136,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x").pathname;
   try {
     // Nobody connected yet: start with the setup page.
-    if (req.method === "GET" && ["/", "/analiz", "/calis", "/gelisim"].includes(url) && !library.connected()) return res.writeHead(302, { Location: "/kurulum", "Cache-Control": "no-store" }).end();
+    if (req.method === "GET" && ["/", "/analiz", "/calis", "/gelisim", "/bitir"].includes(url) && !library.connected()) return res.writeHead(302, { Location: "/kurulum", "Cache-Control": "no-store" }).end();
     const file = req.method === "GET" && staticFile(url);
     if (file) return send(200, await fs.readFile(path.join(ROOT, file)), TYPES[path.extname(file)], file.endsWith(".svg") ? "max-age=86400" : undefined);
     const name = url.replace("/api/", "");

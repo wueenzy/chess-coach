@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satranç koçu: motora karşı bitir</title>
+<link rel="icon" href="/pieces/wN.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"chess.js":"/chess.js"}}</script>
+</head>
+<body>
+<div class="app">
+  <main class="stage">
+    <div class="player" id="opp"></div>
+    <div id="board" aria-label="Satranç tahtası"></div>
+    <div class="player" id="me"></div>
+  </main>
+  <aside class="panel">
+    <header><nav class="pages"><a href="/">Antrenman</a><a href="/calis" class="on">Çalış</a><a href="/analiz">Analiz</a><a href="/gelisim">Gelişim</a></nav><span class="tools"><div id="acct" hidden></div><button class="icon" id="sound" title="Ses" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="mute" d="m17 10 4 4m0-4-4 4"/></svg></button></span></header>
+    <div class="status" id="status"></div>
+    <div class="body">
+      <div class="coach"><div class="face"></div><div class="bubble" id="bubble" aria-live="polite"></div></div>
+      <div class="finish" id="list"></div>
+    </div>
+    <div class="actions" id="actions"></div>
+  </aside>
+</div>
+<script type="module" src="/bitir.js"></script>
+</body>
+</html>

@@ -160,3 +160,8 @@ a { color: var(--soft); } .bubble a { color: #3c6e1f; }
 
 /* training one kind of exercise */
 .focus { display: flex; justify-content: space-between; gap: 10px; padding: 7px 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: .9em; }
+
+/* finishing won positions against the engine */
+.finish h3 { margin: 10px 0 6px; font-size: .95rem; color: var(--soft); } .finish .note { color: var(--muted); }
+.finish .item { display: block; width: 100%; padding: 8px 12px; margin-bottom: 5px; border-radius: 6px; background: var(--panel-2); border-left: 4px solid transparent; text-align: left; font-weight: 600; } .finish .item:hover { background: var(--raise); } .finish .item.on { border-color: var(--green); }
+.finish small { display: block; color: var(--muted); font-weight: 400; }

@@ -22,6 +22,8 @@ function draw() {
     <button class="btn main" data-do="lichess">5 bulmaca ekle ve çalış</button>${go("lichess", stock.lichess)}</div><p class="error" role="alert"></p></section>
   <section class="card"><h2>Oyun sonu alıştırmaları</h2><p>Vezirle ve kaleyle mat, pat tuzakları, piyon çıkarma. ${waiting(stock.drills)}.</p>
     <div class="row">${stock.drills.total ? go("bitiris", stock.drills) : '<button class="btn main" data-do="drills">Ekle ve çalış</button>'}</div><p class="error" role="alert"></p></section>
+  <section class="card"><h2>Motora karşı bitir</h2><p>Kazanılmış konumu Stockfish'e karşı sonuna kadar oyna: temel matlar ve kendi oyunlarında öndeyken bıraktığın konumlar.</p>
+    <div class="row"><a class="btn main" href="/bitir">Oyna</a></div></section>
   <section class="card"><h2>Öndeyken yapılan hatalar</h2><p>Kazanma şansın %80 ve üstündeyken yaptığın hatalar, kendi oyunlarından. ${stock.thrown.total ? waiting(stock.thrown) : "İncelenen oyunlarında yok"}.</p>
     <div class="row">${go("onde", stock.thrown)}</div></section>
   <section class="card"><h2>Açılışların</h2><p>Oyunlarında en az 3 kez geldiğin konumlar taranır, tekrarladığın zayıf hamleler bulmacaya dönüşür. Hazırlamak biraz sürebilir.</p><p class="error" role="alert"></p>

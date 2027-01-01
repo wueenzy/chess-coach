@@ -25,12 +25,12 @@ const post = async (name, body = {}) =>
 
 test("gui: without an account every page leads to the setup", async () => {
   await ready;
-  for (const page of ["/", "/analiz", "/calis", "/gelisim"]) {
+  for (const page of ["/", "/analiz", "/calis", "/gelisim", "/bitir"]) {
     const r = await fetch(`http://localhost:${port}${page}`, { redirect: "manual" });
     assert.equal(r.status, 302);
     assert.equal(r.headers.get("location"), "/kurulum");
   }
-  for (const f of ["/kurulum", "/kurulum.js", "/kurulum.css", "/sayfa.css", "/calis.js", "/gelisim.js"]) assert.equal((await fetch(`http://localhost:${port}${f}`)).status, 200);
+  for (const f of ["/kurulum", "/kurulum.js", "/kurulum.css", "/sayfa.css", "/calis.js", "/gelisim.js", "/bitir.js", "/finish.js"]) assert.equal((await fetch(`http://localhost:${port}${f}`)).status, 200);
   assert.deepEqual(await post("account"), { chesscom: null, lichess: null });
 });
 

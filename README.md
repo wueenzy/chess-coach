@@ -46,6 +46,7 @@ Tek bir konuya odaklanmak için:
 
 - **Lichess taktikleri:** zayıf noktalarına ya da seçtiğin konuya göre yeni bulmacalar. Lichess'e yalnızca konu ve zorluk gönderilir.
 - **Oyun sonu alıştırmaları:** vezirle ve kaleyle mat, pat tuzakları, piyon çıkarma.
+- **Motora karşı bitir:** kazanılmış konumu Stockfish'e karşı oynarsın: temel matlar ve kendi oyunlarında öndeyken bıraktığın konumlar. Üstünlük giderse hamleni geri alıp yeniden denersin.
 - **Öndeyken yapılan hatalar:** kazanırken yaptığın hatalar.
 - **Açılışların:** sık geldiğin konumlarda tekrarladığın zayıf hamleler bulmacaya dönüşür.
 
